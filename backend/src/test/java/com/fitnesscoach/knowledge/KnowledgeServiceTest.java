@@ -117,7 +117,17 @@ class KnowledgeServiceTest {
     MockMultipartFile file =
         new MockMultipartFile("file", "guide.pdf", MediaType.APPLICATION_PDF_VALUE, oversized);
 
-    assertInvalid(file);
+    KnowledgeService service = new KnowledgeService(client, properties(true));
+
+    assertThatThrownBy(() -> service.upload(17L, file))
+        .isInstanceOf(KnowledgeException.class)
+        .satisfies(
+            error -> {
+              KnowledgeException known = (KnowledgeException) error;
+              assertThat(known.status()).isEqualTo(HttpStatus.PAYLOAD_TOO_LARGE);
+              assertThat(known.code()).isEqualTo("FILE_TOO_LARGE");
+            });
+    verifyNoInteractions(client);
   }
 
   private void assertInvalid(MockMultipartFile file) {

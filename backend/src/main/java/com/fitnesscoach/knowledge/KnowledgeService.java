@@ -58,9 +58,12 @@ public class KnowledgeService {
     if (file == null) {
       throw invalidPdf();
     }
+    if (file.getSize() > properties.maxFileSize().toBytes()) {
+      throw new KnowledgeException(
+          HttpStatus.PAYLOAD_TOO_LARGE, "FILE_TOO_LARGE", "El PDF supera 15 MB");
+    }
     String name = StringUtils.cleanPath(Objects.requireNonNullElse(file.getOriginalFilename(), ""));
     if (file.isEmpty()
-        || file.getSize() > properties.maxFileSize().toBytes()
         || !MediaType.APPLICATION_PDF_VALUE.equals(file.getContentType())
         || !name.toLowerCase(Locale.ROOT).endsWith(".pdf")
         || name.contains("..")
