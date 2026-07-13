@@ -66,3 +66,14 @@ secrets/
 
 # Local agent scratch
 .superpowers/
+
+# Python / RAG
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+.hf-cache/
+rag-service/evals/results/
