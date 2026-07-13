@@ -6,11 +6,14 @@ import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import { ChatService, Conversation, ChatMessage } from './chat.service';
 import { ProfileService } from '../profile/profile.service';
+import { RAG_ENABLED } from '../../core/features/rag-feature.token';
+import { GroundingBadgeComponent } from './grounding-badge.component';
+import { CitationRailComponent } from './citation-rail.component';
 
 @Component({
   selector: 'app-chat',
   standalone: true,
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule, DatePipe, GroundingBadgeComponent, CitationRailComponent],
   template: `
     <div class="chat-layout">
 
@@ -120,6 +123,23 @@ import { ProfileService } from '../profile/profile.service';
                     }
                     <div class="bubble" [class.user-bubble]="msg.role === 'user'" [class.ai-bubble]="msg.role === 'assistant'">
                       <p class="bubble-text">{{ msg.content }}</p>
+                      @if (ragEnabled && msg.role === 'assistant' && msg.groundingStatus) {
+                        <app-grounding-badge [status]="msg.groundingStatus" />
+                        @if (msg.groundingStatus === 'GROUNDED' && (msg.citations?.length ?? 0) > 0) {
+                          <app-citation-rail [citations]="msg.citations ?? []" />
+                        }
+                        @if (msg.traceId) {
+                          <details class="technical-details">
+                            <summary>Detalles técnicos</summary>
+                            <dl>
+                              <div><dt>Trace</dt><dd>{{ msg.traceId }}</dd></div>
+                              <div><dt>Latencia</dt><dd>{{ msg.latencyMs }} ms</dd></div>
+                              <div><dt>Modelo</dt><dd>{{ msg.model || 'fallback general' }}</dd></div>
+                              <div><dt>Prompt</dt><dd>{{ msg.promptVersion }}</dd></div>
+                            </dl>
+                          </details>
+                        }
+                      }
                       <span class="bubble-ts">{{ msg.createdAt | date:'HH:mm' }}</span>
                     </div>
                   </div>
@@ -165,6 +185,10 @@ import { ProfileService } from '../profile/profile.service';
               }
             </button>
           </div>
+
+          <p class="chat-disclaimer">
+            Orientación fitness; no sustituye diagnóstico ni atención médica profesional.
+          </p>
         }
       </main>
     </div>
@@ -388,6 +412,29 @@ import { ProfileService } from '../profile/profile.service';
 
     .bubble-text { font-size: 0.875rem; line-height: 1.6; color: var(--text); white-space: pre-wrap; word-break: break-word; }
     .bubble-ts { display: block; font-size: 0.62rem; color: #444; margin-top: 0.4rem; text-align: right; }
+    .technical-details {
+      margin-top: 0.8rem;
+      border-top: 1px solid rgba(255,255,255,0.06);
+      padding-top: 0.65rem;
+      color: #9f9f9f;
+      font-size: 0.78rem;
+    }
+    .technical-details summary {
+      cursor: pointer;
+      color: #d6d6d6;
+      margin-bottom: 0.45rem;
+    }
+    .technical-details dl {
+      display: grid;
+      gap: 0.4rem;
+      margin: 0.5rem 0 0;
+    }
+    .technical-details div {
+      display: grid;
+      grid-template-columns: 72px 1fr;
+      gap: 0.5rem;
+    }
+    .technical-details dd, .technical-details dt { margin: 0; }
 
     /* Typing indicator */
     .typing-bubble { display: flex; gap: 4px; align-items: center; padding: 0.85rem 1rem; }
@@ -430,6 +477,13 @@ import { ProfileService } from '../profile/profile.service';
       background: rgba(10,10,10,0.5);
       backdrop-filter: blur(8px);
       flex-shrink: 0;
+    }
+    .chat-disclaimer {
+      margin: 0;
+      padding: 0 1.5rem 1.1rem;
+      color: #787878;
+      font-size: 0.74rem;
+      line-height: 1.5;
     }
 
     .chat-input {
@@ -482,6 +536,7 @@ import { ProfileService } from '../profile/profile.service';
 export class ChatComponent implements OnInit, AfterViewChecked {
   private svc = inject(ChatService);
   private profileSvc = inject(ProfileService);
+  protected readonly ragEnabled = inject(RAG_ENABLED);
 
   @ViewChild('messagesWrap') messagesWrap!: ElementRef<HTMLDivElement>;
 

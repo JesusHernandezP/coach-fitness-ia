@@ -3,7 +3,30 @@ import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 
 export interface Conversation { id: number; title: string; createdAt: string; }
-export interface ChatMessage   { id: number; role: 'user' | 'assistant'; content: string; createdAt: string; }
+export type GroundingStatus = 'GROUNDED' | 'GENERAL_FALLBACK';
+
+export interface ChatCitation {
+  documentId: string;
+  fileName: string;
+  page: number;
+  chunkId: number;
+  sourceId: string;
+  snippet: string;
+  score: number;
+}
+
+export interface ChatMessage {
+  id: number;
+  role: 'user' | 'assistant';
+  content: string;
+  createdAt: string;
+  groundingStatus?: GroundingStatus | null;
+  citations?: ChatCitation[];
+  traceId?: string | null;
+  latencyMs?: number | null;
+  promptVersion?: string | null;
+  model?: string | null;
+}
 
 @Injectable({ providedIn: 'root' })
 export class ChatService {
