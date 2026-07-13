@@ -39,6 +39,16 @@ def auth_headers() -> dict[str, str]:
     }
 
 
+@pytest.fixture
+def text_pdf() -> Path:
+    return Path(__file__).parent / "fixtures" / "text-guide.pdf"
+
+
+@pytest.fixture
+def scanned_pdf() -> Path:
+    return Path(__file__).parent / "fixtures" / "scanned-guide.pdf"
+
+
 @pytest.fixture(scope="session")
 def test_database_url() -> str:
     return os.environ["RAG_DATABASE_URL"]
