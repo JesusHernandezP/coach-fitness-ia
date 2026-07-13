@@ -49,6 +49,45 @@ def scanned_pdf() -> Path:
     return Path(__file__).parent / "fixtures" / "scanned-guide.pdf"
 
 
+class FakeEmbeddingService:
+    def assert_ready(self) -> None:
+        return None
+
+    def encode_passages(self, texts: list[str]) -> list[list[float]]:
+        return [[1.0] + [0.0] * 383 for _ in texts]
+
+    def encode_query(self, _text: str) -> list[float]:
+        return [1.0] + [0.0] * 383
+
+
+@pytest.fixture
+def authenticated_client(
+    settings,
+    auth_headers,
+    db_connection,
+    test_database_url,
+):
+    from app.db import Database
+    from app.main import create_app
+    from app.repository import RagRepository
+    from app.services import DocumentService
+
+    database = Database(test_database_url)
+    database.open()
+    embeddings = FakeEmbeddingService()
+    repository = RagRepository(database.pool, embedding_model="test-model@revision")
+    application = create_app(settings)
+    application.state.database = database
+    application.state.embeddings = embeddings
+    application.state.repository = repository
+    application.state.document_service = DocumentService(settings, repository, embeddings)
+    try:
+        with TestClient(application, headers=auth_headers) as test_client:
+            yield test_client
+    finally:
+        database.close()
+
+
 @pytest.fixture(scope="session")
 def test_database_url() -> str:
     return os.environ["RAG_DATABASE_URL"]

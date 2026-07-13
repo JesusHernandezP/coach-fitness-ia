@@ -1,17 +1,62 @@
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
 from app.config import Settings, get_settings
+from app.db import Database
+from app.embeddings import EmbeddingService
 from app.errors import RagHttpError, rag_http_error_handler
+from app.repository import RagRepository
 from app.routes import documents, health
+from app.services import DocumentService
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
-    application = FastAPI(title="Fitness AI Coach RAG", version="1.0.0")
-    application.state.settings = settings or get_settings()
+def runtime_lifespan(settings: Settings):
+    @asynccontextmanager
+    async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+        database = Database(settings.database_url)
+        try:
+            database.open()
+            embeddings = EmbeddingService(settings)
+            repository = RagRepository(
+                database.pool,
+                embedding_model=f"{settings.embedding_model}@{settings.embedding_revision}",
+            )
+            application.state.database = database
+            application.state.embeddings = embeddings
+            application.state.repository = repository
+            application.state.document_service = DocumentService(
+                settings,
+                repository,
+                embeddings,
+            )
+            yield
+        finally:
+            database.close()
+
+    return lifespan
+
+
+def create_app(
+    settings: Settings | None = None,
+    *,
+    initialize_dependencies: bool = False,
+) -> FastAPI:
+    resolved_settings = settings or get_settings()
+    lifespan = runtime_lifespan(resolved_settings) if initialize_dependencies else None
+    application = FastAPI(
+        title="Fitness AI Coach RAG",
+        version="1.0.0",
+        lifespan=lifespan,
+    )
+    application.state.settings = resolved_settings
     application.include_router(health.router)
     application.include_router(documents.router)
     application.add_exception_handler(RagHttpError, rag_http_error_handler)
     return application
 
 
-app = create_app()
+app = create_app(initialize_dependencies=True)

@@ -22,6 +22,12 @@ class ChunkDraft:
     content: str
 
 
+@dataclass(frozen=True)
+class IngestResult:
+    document: DocumentResponse
+    created: bool
+
+
 class DocumentResponse(BaseModel):
     model_config = ConfigDict(populate_by_name=True, serialize_by_alias=True)
 

@@ -16,20 +16,21 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev
-COPY app app
+COPY scripts/preload_model.py scripts/preload_model.py
+RUN uv run --no-sync python scripts/preload_model.py
 COPY scripts scripts
+COPY app app
 COPY alembic.ini ./
 COPY migrations migrations
 
 FROM base AS test
 RUN uv sync --frozen --group dev
 COPY tests tests
-CMD ["uv", "run", "pytest", "-q"]
+CMD ["uv", "run", "--no-sync", "pytest", "-q"]
 
 FROM base AS runtime
-RUN uv run python scripts/preload_model.py
 RUN useradd --create-home --uid 10001 appuser \
     && chown -R appuser:appuser /app /opt/huggingface
 USER appuser
 EXPOSE 8000
-CMD ["uv", "run", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+CMD ["uv", "run", "--no-sync", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
