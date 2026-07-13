@@ -41,7 +41,7 @@ class AiCoachServiceTest {
   @Mock PendingAiActionService pendingAiActionService;
   @Mock FoodLogService foodLogService;
   @Mock AiMemoryService aiMemoryService;
-  @Mock GroqClient groqClient;
+  @Mock AiCompletionClient completionClient;
   @Mock PythonRagClient pythonRagClient;
   @Mock RagProperties ragProperties;
 
@@ -62,7 +62,7 @@ class AiCoachServiceTest {
 
     assertThat(response.content()).contains("1080").contains("68");
     assertThat(response.metadata()).isEqualTo(RagMetadata.empty());
-    verifyNoInteractions(pythonRagClient, groqClient);
+    verifyNoInteractions(pythonRagClient, completionClient);
   }
 
   @Test
@@ -78,7 +78,7 @@ class AiCoachServiceTest {
 
     assertThat(response.content()).contains("si, registralo").contains("720");
     verify(pendingAiActionService).createFoodLogAction(any(), any());
-    verifyNoInteractions(pythonRagClient, groqClient);
+    verifyNoInteractions(pythonRagClient, completionClient);
   }
 
   @Test
@@ -94,7 +94,7 @@ class AiCoachServiceTest {
         aiCoachService.answer(1L, conversation, "si, registralo", List.of(), true);
 
     assertThat(response.content()).contains("He registrado").contains("1080");
-    verifyNoInteractions(pythonRagClient, groqClient);
+    verifyNoInteractions(pythonRagClient, completionClient);
   }
 
   @Test
@@ -109,7 +109,7 @@ class AiCoachServiceTest {
 
     assertThat(response.content()).contains("No registro esa comida");
     verify(pendingAiActionService).reject(action);
-    verifyNoInteractions(pythonRagClient, groqClient);
+    verifyNoInteractions(pythonRagClient, completionClient);
   }
 
   @Test
@@ -117,7 +117,7 @@ class AiCoachServiceTest {
     when(aiContextService.build(1L, "dame una cena ligera"))
         .thenReturn(new AiContextSnapshot("ctx", true));
     when(ragProperties.enabled()).thenReturn(false);
-    when(groqClient.complete(any())).thenReturn("Respuesta generica");
+    when(completionClient.complete(any())).thenReturn("Respuesta generica");
 
     AiCoachReply response =
         aiCoachService.answer(1L, conversation, "dame una cena ligera", List.of(), false);
@@ -144,7 +144,7 @@ class AiCoachServiceTest {
     assertThat(reply.content()).isEqualTo("Respuesta basada en guia [S1]");
     assertThat(reply.metadata().groundingStatus()).isEqualTo(GroundingStatus.GROUNDED);
     assertThat(reply.metadata().citations()).hasSize(1);
-    verifyNoInteractions(groqClient);
+    verifyNoInteractions(completionClient);
   }
 
   @Test
@@ -184,7 +184,7 @@ class AiCoachServiceTest {
     enableRagDefaults();
     RagAnswerResponse abstention = noEvidenceResponse(GroundingStatus.NO_EVIDENCE);
     when(pythonRagClient.answer(eq(1L), any())).thenReturn(abstention);
-    when(groqClient.complete(any())).thenReturn("Respuesta general");
+    when(completionClient.complete(any())).thenReturn("Respuesta general");
 
     AiCoachReply reply = aiCoachService.answer(1L, conversation, "pregunta", List.of(), false);
 
@@ -201,7 +201,7 @@ class AiCoachServiceTest {
     enableRagDefaults();
     when(pythonRagClient.answer(eq(1L), any()))
         .thenReturn(noEvidenceResponse(GroundingStatus.NO_DOCUMENTS));
-    when(groqClient.complete(any())).thenReturn("Respuesta general");
+    when(completionClient.complete(any())).thenReturn("Respuesta general");
 
     AiCoachReply reply = aiCoachService.answer(1L, conversation, "pregunta", List.of(), false);
 
@@ -215,7 +215,7 @@ class AiCoachServiceTest {
     enableRagDefaults();
     when(pythonRagClient.answer(eq(1L), any()))
         .thenThrow(new RagUnavailableException("RAG_TIMEOUT", "temporarily unavailable"));
-    when(groqClient.complete(any())).thenReturn("Respuesta general");
+    when(completionClient.complete(any())).thenReturn("Respuesta general");
 
     AiCoachReply reply = aiCoachService.answer(1L, conversation, "pregunta", List.of(), false);
 
@@ -239,7 +239,7 @@ class AiCoachServiceTest {
                 1L,
                 "rag-v1",
                 "model"));
-    when(groqClient.complete(any())).thenReturn("Respuesta general");
+    when(completionClient.complete(any())).thenReturn("Respuesta general");
 
     AiCoachReply reply = aiCoachService.answer(1L, conversation, "pregunta", List.of(), false);
 

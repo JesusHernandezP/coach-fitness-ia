@@ -3,7 +3,7 @@ package com.fitnesscoach.coach;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fitnesscoach.activity.ActivityLog;
 import com.fitnesscoach.activity.ActivityLogRepository;
-import com.fitnesscoach.chat.GroqClient;
+import com.fitnesscoach.chat.AiCompletionClient;
 import com.fitnesscoach.dashboard.DashboardService;
 import com.fitnesscoach.dashboard.WeeklyKpisSnapshot;
 import com.fitnesscoach.nutrition.FoodLog;
@@ -39,7 +39,7 @@ public class WeeklyReviewService {
   private final ActivityLogRepository activityLogRepository;
   private final WeightLogRepository weightLogRepository;
   private final DashboardService dashboardService;
-  private final GroqClient groqClient;
+  private final AiCompletionClient completionClient;
   private final ObjectMapper objectMapper;
 
   public WeeklyReviewResponse generate(Long userId) {
@@ -67,7 +67,7 @@ public class WeeklyReviewService {
 
     try {
       String raw =
-          groqClient.complete(
+          completionClient.complete(
               List.of(
                   Map.of("role", "system", "content", SYSTEM_PROMPT),
                   Map.of("role", "user", "content", prompt)));

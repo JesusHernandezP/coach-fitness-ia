@@ -11,7 +11,7 @@ import org.springframework.web.client.RestClient;
 
 @Component
 @RequiredArgsConstructor
-public class GroqClient {
+public class GroqClient implements AiCompletionClient {
 
   private static final String MODEL = "llama-3.3-70b-versatile";
   private static final String API_URL = "https://api.groq.com/openai/v1/chat/completions";
@@ -19,6 +19,7 @@ public class GroqClient {
   @Value("${app.groq.api-key}")
   private String apiKey;
 
+  @Override
   public String complete(List<Map<String, String>> messages) {
     RestClient client = RestClient.create();
 

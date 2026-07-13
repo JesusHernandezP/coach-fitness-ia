@@ -33,7 +33,7 @@ public class AiCoachService {
   private final PendingAiActionService pendingAiActionService;
   private final FoodLogService foodLogService;
   private final AiMemoryService aiMemoryService;
-  private final GroqClient groqClient;
+  private final AiCompletionClient completionClient;
   private final PythonRagClient pythonRagClient;
   private final RagProperties ragProperties;
 
@@ -105,7 +105,7 @@ public class AiCoachService {
 
     if (!ragProperties.enabled()) {
       return AiCoachReply.generalFallback(
-          groqClient.complete(buildMessages(context.prompt(), history, userText)));
+          completionClient.complete(buildMessages(context.prompt(), history, userText)));
     }
     try {
       RagAnswerResponse rag =
@@ -114,14 +114,15 @@ public class AiCoachService {
         return AiCoachReply.grounded(rag.answer(), rag);
       }
       if (rag.isAbstention()) {
-        String fallback = groqClient.complete(buildMessages(context.prompt(), history, userText));
+        String fallback =
+            completionClient.complete(buildMessages(context.prompt(), history, userText));
         return AiCoachReply.generalFallback(fallback, rag);
       }
       throw new RagUnavailableException("RAG_INVALID_RESPONSE", "Invalid RAG response contract");
     } catch (RagUnavailableException exception) {
       log.warn("RAG answer unavailable; using general fallback code={}", exception.code());
       return AiCoachReply.generalFallback(
-          groqClient.complete(buildMessages(context.prompt(), history, userText)));
+          completionClient.complete(buildMessages(context.prompt(), history, userText)));
     }
   }
 
