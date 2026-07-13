@@ -1,7 +1,7 @@
 # Vertical híbrido RAG documental en una jornada
 
 Fecha: 2026-07-13
-Estado: alcance aprobado; pendiente de revisión documental
+Estado: aprobado para planificación
 Duración objetivo: 8–10 horas de calendario con trabajo paralelo
 
 ## 1. Objetivo
@@ -127,7 +127,7 @@ Los campos añadidos a `MessageResponse` son opcionales y retrocompatibles, por 
 2. Obtener top-20 por distancia coseno y top-20 por `ts_rank_cd`.
 3. Fusionar rankings mediante `1/(60 + rank_vector) + 1/(60 + rank_lexical)`.
 4. Seleccionar top-5 con `user_id` obligatorio en ambas consultas.
-5. Con un mejor score inferior a `0.015`, devolver `NO_EVIDENCE` sin llamar a Groq.
+5. Usar RRF solo para ordenar. Devolver `NO_EVIDENCE` sin llamar a Groq cuando no exista ningún candidato léxico y la mejor similitud coseno vectorial sea inferior a `RAG_MIN_VECTOR_SIMILARITY` (`0.78` inicial, configurable y calibrada con la evaluación smoke). Un umbral sobre RRF no sirve como guard de evidencia porque el primer puesto ya aporta `1/(60 + 1) ≈ 0.01639`.
 6. Etiquetar chunks como `S1..S5` y pedir JSON con `answer` y `citation_ids`.
 7. Validar con Pydantic y descartar cualquier ID no recuperado.
 8. Si el resultado no conserva al menos una fuente válida, devolver abstención y no presentar una respuesta como fundamentada.
@@ -143,13 +143,28 @@ POST /internal/v1/search
 POST /internal/v1/answers
 ```
 
-Todos los endpoints `/internal/**` requieren `X-Internal-Token`. Spring añade `X-User-Id`; Python nunca acepta `userId` desde el navegador.
+Todos los endpoints `/internal/**` requieren `X-Internal-Token`. Spring añade `X-User-Id`, derivado exclusivamente del principal JWT, y `X-Request-Id`, un UUID que Python conserva como `traceId`. Python nunca acepta `userId` desde el navegador, el body o la query string.
+
+Request de `/internal/v1/answers`:
+
+```json
+{
+  "question": "¿Qué recomienda la guía sobre proteína?",
+  "userContext": "Perfil y contexto fitness limitado a 6000 caracteres",
+  "history": [
+    {"role": "user", "content": "Mensaje anterior"}
+  ],
+  "topK": 5
+}
+```
+
+El historial contiene como máximo los seis mensajes anteriores, con 2000 caracteres por mensaje, y no repite la pregunta actual. No se envían `userId` ni `conversationId` en el body.
 
 Respuesta de `/internal/v1/answers`:
 
 ```json
 {
-  "answer": "La guía recomienda... [S1]",
+  "answer": "La guía recomienda al menos 1,8 gramos de proteína por kilogramo de peso corporal [S1]",
   "groundingStatus": "GROUNDED",
   "citations": [
     {
@@ -158,7 +173,7 @@ Respuesta de `/internal/v1/answers`:
       "page": 12,
       "chunkId": 81,
       "sourceId": "S1",
-      "snippet": "El consumo diario de proteína...",
+      "snippet": "El consumo diario de proteína recomendado es de al menos 1,8 gramos por kilogramo de peso corporal.",
       "score": 0.031
     }
   ],
@@ -177,6 +192,8 @@ POST /api/v1/knowledge/documents
 GET  /api/v1/knowledge/documents
 POST /api/v1/chat/conversations/{id}/messages
 ```
+
+`GET /knowledge/status` devuelve `{ "enabled": boolean, "available": boolean }`. Un servicio habilitado pero no listo mantiene `enabled=true` y `available=false`; consultar este estado nunca rompe el resto de la aplicación.
 
 `POST /knowledge/documents` recibe multipart con campo `file`, valida el límite y delega a Python. La respuesta incluye:
 
@@ -198,7 +215,7 @@ El request del chat no cambia. `MessageResponse` se amplía de forma compatible:
 {
   "id": 42,
   "role": "assistant",
-  "content": "La guía recomienda... [S1]",
+  "content": "La guía recomienda al menos 1,8 gramos de proteína por kilogramo de peso corporal [S1]",
   "createdAt": "2026-07-13T10:05:00Z",
   "groundingStatus": "GROUNDED",
   "citations": [
@@ -208,7 +225,7 @@ El request del chat no cambia. `MessageResponse` se amplía de forma compatible:
       "page": 12,
       "chunkId": 81,
       "sourceId": "S1",
-      "snippet": "El consumo diario de proteína...",
+      "snippet": "El consumo diario de proteína recomendado es de al menos 1,8 gramos por kilogramo de peso corporal.",
       "score": 0.031
     }
   ],
@@ -255,7 +272,7 @@ rag.chunks
   page_number INTEGER NOT NULL
   chunk_index INTEGER NOT NULL
   content TEXT NOT NULL
-  textsearch TSVECTOR GENERATED ALWAYS AS (... spanish ...)
+  textsearch TSVECTOR GENERATED ALWAYS AS (to_tsvector('spanish', coalesce(content, ''))) STORED
   embedding VECTOR(384) NOT NULL
   UNIQUE(document_id, page_number, chunk_index)
 ```
