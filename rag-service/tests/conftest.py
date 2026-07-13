@@ -60,6 +60,22 @@ class FakeEmbeddingService:
         return [1.0] + [0.0] * 383
 
 
+class FakeGenerationService:
+    def __init__(self) -> None:
+        self.call_count = 0
+
+    def generate(self, question, hits, user_context="", history=None):
+        from app.schemas import GenerationResult
+
+        self.call_count += 1
+        if not hits:
+            return GenerationResult(None, [])
+        return GenerationResult(
+            "Respuesta respaldada por la guía [S1]",
+            [("S1", hits[0])],
+        )
+
+
 @pytest.fixture
 def authenticated_client(
     settings,
@@ -71,7 +87,7 @@ def authenticated_client(
     from app.main import create_app
     from app.repository import RagRepository
     from app.retrieval import RetrievalService
-    from app.services import DocumentService
+    from app.services import AnswerService, DocumentService
 
     database = Database(test_database_url)
     database.open()
@@ -83,6 +99,13 @@ def authenticated_client(
     application.state.repository = repository
     application.state.document_service = DocumentService(settings, repository, embeddings)
     application.state.retrieval_service = RetrievalService(settings, repository, embeddings)
+    generation = FakeGenerationService()
+    application.state.generation_service = generation
+    application.state.answer_service = AnswerService(
+        settings,
+        application.state.retrieval_service,
+        generation,
+    )
     try:
         with TestClient(application, headers=auth_headers) as test_client:
             yield test_client

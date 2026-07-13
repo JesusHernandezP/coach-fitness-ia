@@ -56,7 +56,11 @@ class SearchResponse(BaseModel):
 
 
 class SearchRequest(BaseModel):
-    model_config = ConfigDict(populate_by_name=True, str_strip_whitespace=True)
+    model_config = ConfigDict(
+        populate_by_name=True,
+        str_strip_whitespace=True,
+        extra="forbid",
+    )
 
     query: str = Field(min_length=1, max_length=2000)
     top_k: int = Field(5, alias="topK", ge=1, le=10)

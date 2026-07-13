@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import hashlib
+import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Protocol
+from uuid import UUID
 
 from fastapi import UploadFile
 
@@ -12,11 +14,33 @@ from app.config import Settings
 from app.errors import RagHttpError
 from app.pdf_ingest import extract_pages
 from app.repository import RagRepository
-from app.schemas import IngestResult
+from app.schemas import (
+    AnswerRequest,
+    AnswerResponse,
+    CitationResponse,
+    GenerationResult,
+    IngestResult,
+    RetrievalResult,
+    SearchHit,
+)
 
 
 class PassageEmbedder(Protocol):
     def encode_passages(self, texts: list[str]) -> list[list[float]]: ...
+
+
+class AnswerRetriever(Protocol):
+    def retrieve(self, user_id: int, query: str, top_k: int = 5) -> RetrievalResult: ...
+
+
+class AnswerGenerator(Protocol):
+    def generate(
+        self,
+        question: str,
+        hits: list[SearchHit],
+        user_context: str = "",
+        history=None,
+    ) -> GenerationResult: ...
 
 
 def copy_bounded(upload: UploadFile, destination: Path, max_bytes: int) -> str:
@@ -90,3 +114,68 @@ def _safe_pdf_name(upload: UploadFile) -> str:
 def _file_signature(path: Path) -> bytes:
     with path.open("rb") as source:
         return source.read(5)
+
+
+def elapsed_ms(started_ns: int) -> int:
+    return (time.monotonic_ns() - started_ns) // 1_000_000
+
+
+class AnswerService:
+    prompt_version = "rag-answer-v1"
+
+    def __init__(
+        self,
+        settings: Settings,
+        retrieval: AnswerRetriever,
+        generator: AnswerGenerator,
+    ) -> None:
+        self.settings = settings
+        self.retrieval = retrieval
+        self.generator = generator
+
+    def answer(
+        self,
+        user_id: int,
+        request_id: UUID,
+        request: AnswerRequest,
+    ) -> AnswerResponse:
+        started = time.monotonic_ns()
+        retrieval = self.retrieval.retrieve(user_id, request.question, request.top_k)
+        if retrieval.status != "GROUNDED":
+            status = "NO_DOCUMENTS" if retrieval.status == "NO_DOCUMENTS" else "NO_EVIDENCE"
+            return AnswerResponse.abstention(
+                status,
+                request_id,
+                elapsed_ms(started),
+                self.prompt_version,
+            )
+
+        generated = self.generator.generate(
+            question=request.question,
+            user_context=request.user_context,
+            history=request.history,
+            hits=retrieval.hits,
+        )
+        if generated.answer is None or not generated.sources:
+            return AnswerResponse.abstention(
+                "NO_EVIDENCE",
+                request_id,
+                elapsed_ms(started),
+                self.prompt_version,
+            )
+        citations = [
+            CitationResponse.from_hit(
+                source_id,
+                hit,
+                snippet_chars=self.settings.citation_snippet_chars,
+            )
+            for source_id, hit in generated.sources
+        ]
+        return AnswerResponse.grounded(
+            generated.answer,
+            citations,
+            request_id,
+            elapsed_ms(started),
+            self.prompt_version,
+            self.settings.groq_model,
+        )

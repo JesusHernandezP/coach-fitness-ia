@@ -9,10 +9,11 @@ from app.config import Settings, get_settings
 from app.db import Database
 from app.embeddings import EmbeddingService
 from app.errors import RagHttpError, rag_http_error_handler
+from app.generation import GenerationService, GroqGenerationProvider
 from app.repository import RagRepository
 from app.retrieval import RetrievalService
-from app.routes import documents, health, search
-from app.services import DocumentService
+from app.routes import answers, documents, health, search
+from app.services import AnswerService, DocumentService
 
 
 def runtime_lifespan(settings: Settings):
@@ -39,6 +40,14 @@ def runtime_lifespan(settings: Settings):
                 repository,
                 embeddings,
             )
+            application.state.generation_service = GenerationService(
+                GroqGenerationProvider(settings)
+            )
+            application.state.answer_service = AnswerService(
+                settings,
+                application.state.retrieval_service,
+                application.state.generation_service,
+            )
             yield
         finally:
             database.close()
@@ -62,6 +71,7 @@ def create_app(
     application.include_router(health.router)
     application.include_router(documents.router)
     application.include_router(search.router)
+    application.include_router(answers.router)
     application.add_exception_handler(RagHttpError, rag_http_error_handler)
     return application
 
