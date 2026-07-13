@@ -16,6 +16,10 @@ spring:
   sql:
     init:
       mode: never
+  servlet:
+    multipart:
+      max-file-size: 15MB
+      max-request-size: 16MB
 
 app:
   jwt:
@@ -26,6 +30,17 @@ app:
     enabled: ${APP_DOCS_ENABLED:true}
   groq:
     api-key: ${GROQ_API_KEY:}
+  rag:
+    enabled: ${RAG_ENABLED:false}
+    service-url: ${RAG_SERVICE_URL:http://rag-service:8000}
+    internal-token: ${RAG_INTERNAL_TOKEN:}
+    answer-timeout: ${RAG_ANSWER_TIMEOUT:15s}
+    upload-timeout: ${RAG_UPLOAD_TIMEOUT:120s}
+    max-file-size: 15MB
+    history-limit: 6
+    message-max-chars: 2000
+    context-max-chars: 6000
+    top-k: 5
 
 management:
   endpoints:

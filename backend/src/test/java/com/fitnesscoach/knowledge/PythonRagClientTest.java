@@ -120,7 +120,10 @@ class PythonRagClientTest {
                   .isNotNull()
                   .satisfies(type -> assertThat(type.toString()).startsWith("multipart/form-data"));
               String body = ((MockClientHttpRequest) request).getBodyAsString();
-              assertThat(body).contains("name=\"file\"").contains("filename=\"guide.pdf\"");
+              assertThat(body)
+                  .contains("name=\"file\"")
+                  .contains("filename=\"guide.pdf\"")
+                  .contains("Content-Type: application/pdf");
             })
         .andRespond(withSuccess(fixture("document-ready.json"), MediaType.APPLICATION_JSON));
 
