@@ -60,3 +60,6 @@ desktop.ini
 .env.*
 !.env.example
 secrets/
+
+# Local worktrees
+.worktrees/
