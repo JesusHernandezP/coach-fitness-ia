@@ -1,8 +1,10 @@
 package com.fitnesscoach.knowledge;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.UUID;
 
+@Schema(description = "Respuesta interna con estado de grounding y trazabilidad")
 public record RagAnswerResponse(
     String answer,
     GroundingStatus groundingStatus,
