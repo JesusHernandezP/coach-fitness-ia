@@ -17,6 +17,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev
 COPY app app
+COPY scripts scripts
 
 FROM base AS test
 RUN uv sync --frozen --group dev
@@ -24,7 +25,6 @@ COPY tests tests
 CMD ["uv", "run", "pytest", "-q"]
 
 FROM base AS runtime
-COPY scripts scripts
 RUN uv run python scripts/preload_model.py
 RUN useradd --create-home --uid 10001 appuser \
     && chown -R appuser:appuser /app /opt/huggingface
