@@ -1,0 +1,32 @@
+package com.fitnesscoach.knowledge;
+
+import java.util.List;
+import java.util.UUID;
+
+public record RagAnswerResponse(
+    String answer,
+    GroundingStatus groundingStatus,
+    List<CitationResponse> citations,
+    UUID traceId,
+    Long latencyMs,
+    String promptVersion,
+    String model) {
+
+  public RagAnswerResponse {
+    citations = citations == null ? List.of() : List.copyOf(citations);
+  }
+
+  public boolean isGrounded() {
+    return groundingStatus == GroundingStatus.GROUNDED
+        && answer != null
+        && !answer.isBlank()
+        && !citations.isEmpty();
+  }
+
+  public boolean isAbstention() {
+    return (groundingStatus == GroundingStatus.NO_EVIDENCE
+            || groundingStatus == GroundingStatus.NO_DOCUMENTS)
+        && (answer == null || answer.isBlank())
+        && citations.isEmpty();
+  }
+}
