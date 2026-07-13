@@ -1,5 +1,6 @@
-import { Component, signal, HostListener } from '@angular/core';
+import { Component, signal, HostListener, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { RAG_ENABLED } from '../core/features/rag-feature.token';
 
 @Component({
   selector: 'app-shell',
@@ -16,6 +17,9 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
           <a routerLink="/dashboard" routerLinkActive="active" class="nav-item">Panel</a>
           <a routerLink="/chat"      routerLinkActive="active" class="nav-item">Chat</a>
           <a routerLink="/profile"   routerLinkActive="active" class="nav-item">Perfil</a>
+          @if (ragEnabled) {
+            <a routerLink="/documents" routerLinkActive="active" class="nav-item">Fuentes</a>
+          }
         </nav>
       </aside>
 
@@ -37,6 +41,9 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
           <a routerLink="/dashboard" routerLinkActive="active" class="drawer-item" (click)="closeMenu()">Panel</a>
           <a routerLink="/chat"      routerLinkActive="active" class="drawer-item" (click)="closeMenu()">Chat</a>
           <a routerLink="/profile"   routerLinkActive="active" class="drawer-item" (click)="closeMenu()">Perfil</a>
+          @if (ragEnabled) {
+            <a routerLink="/documents" routerLinkActive="active" class="drawer-item" (click)="closeMenu()">Fuentes</a>
+          }
         </nav>
       }
 
@@ -199,6 +206,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
   `],
 })
 export class ShellComponent {
+  readonly ragEnabled = inject(RAG_ENABLED);
   menuOpen = signal(false);
 
   toggleMenu() { this.menuOpen.update(v => !v); }

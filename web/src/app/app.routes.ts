@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/auth/auth.guard';
+import { ragFeatureGuard } from './core/features/rag-feature.guard';
 import { ShellComponent } from './layout/shell.component';
 
 export const routes: Routes = [
@@ -23,6 +24,12 @@ export const routes: Routes = [
         path: 'profile',
         loadComponent: () =>
           import('./features/profile/profile.component').then(m => m.ProfileComponent),
+      },
+      {
+        path: 'documents',
+        canMatch: [ragFeatureGuard],
+        loadComponent: () =>
+          import('./features/documents/documents.component').then(m => m.DocumentsComponent),
       },
     ],
   },
