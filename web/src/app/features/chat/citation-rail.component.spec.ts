@@ -34,11 +34,13 @@ describe('CitationRailComponent', () => {
 
     const labels = Array.from(
       fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>,
-    ).map(button => button.textContent?.trim());
+    ).map((button) => button.textContent?.trim());
 
     expect(labels).toEqual(['[S1] guia.pdf · p. 12', '[S2] guia.pdf · p. 15']);
 
-    const [first, second] = fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>;
+    const [first, second] = fixture.nativeElement.querySelectorAll(
+      'button',
+    ) as NodeListOf<HTMLButtonElement>;
     first.click();
     fixture.detectChanges();
 

@@ -13,35 +13,32 @@ export const routes: Routes = [
       {
         path: 'dashboard',
         loadComponent: () =>
-          import('./features/dashboard/dashboard.component').then(m => m.DashboardComponent),
+          import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent),
       },
       {
         path: 'chat',
-        loadComponent: () =>
-          import('./features/chat/chat.component').then(m => m.ChatComponent),
+        loadComponent: () => import('./features/chat/chat.component').then((m) => m.ChatComponent),
       },
       {
         path: 'profile',
         loadComponent: () =>
-          import('./features/profile/profile.component').then(m => m.ProfileComponent),
+          import('./features/profile/profile.component').then((m) => m.ProfileComponent),
       },
       {
         path: 'documents',
         canMatch: [ragFeatureGuard],
         loadComponent: () =>
-          import('./features/documents/documents.component').then(m => m.DocumentsComponent),
+          import('./features/documents/documents.component').then((m) => m.DocumentsComponent),
       },
     ],
   },
   {
     path: 'login',
-    loadComponent: () =>
-      import('./core/auth/login.component').then(m => m.LoginComponent),
+    loadComponent: () => import('./core/auth/login.component').then((m) => m.LoginComponent),
   },
   {
     path: 'register',
-    loadComponent: () =>
-      import('./core/auth/register.component').then(m => m.RegisterComponent),
+    loadComponent: () => import('./core/auth/register.component').then((m) => m.RegisterComponent),
   },
   { path: '**', redirectTo: 'dashboard' },
 ];

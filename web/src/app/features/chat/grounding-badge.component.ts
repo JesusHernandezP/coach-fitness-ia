@@ -5,18 +5,20 @@ import { GroundingStatus } from './chat.service';
   selector: 'app-grounding-badge',
   standalone: true,
   template: '<span class="grounding-badge">{{ label() }}</span>',
-  styles: [`
-    .grounding-badge {
-      display: inline-flex;
-      margin-top: 0.7rem;
-      padding: 0.3rem 0.65rem;
-      border-radius: 999px;
-      background: rgba(212, 178, 0, 0.08);
-      color: #f4e7a1;
-      font-size: 0.74rem;
-      font-weight: 600;
-    }
-  `],
+  styles: [
+    `
+      .grounding-badge {
+        display: inline-flex;
+        margin-top: 0.7rem;
+        padding: 0.3rem 0.65rem;
+        border-radius: 999px;
+        background: rgba(212, 178, 0, 0.08);
+        color: #f4e7a1;
+        font-size: 0.74rem;
+        font-weight: 600;
+      }
+    `,
+  ],
 })
 export class GroundingBadgeComponent {
   readonly status = input.required<GroundingStatus>();

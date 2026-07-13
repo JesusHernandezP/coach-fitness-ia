@@ -45,7 +45,7 @@ describe('ChatService', () => {
   });
 
   it('keeps the message request unchanged and accepts citations', () => {
-    service.sendMessage(7, 'pregunta').subscribe(message => {
+    service.sendMessage(7, 'pregunta').subscribe((message) => {
       expect(message.groundingStatus).toBe('GROUNDED');
       expect(message.citations?.[0].page).toBe(12);
     });
@@ -56,7 +56,7 @@ describe('ChatService', () => {
   });
 
   it('keeps legacy history compatible when metadata is omitted', () => {
-    service.getMessages(7).subscribe(messages => {
+    service.getMessages(7).subscribe((messages) => {
       expect(messages[0].groundingStatus).toBeUndefined();
       expect(messages[0].citations).toBeUndefined();
     });

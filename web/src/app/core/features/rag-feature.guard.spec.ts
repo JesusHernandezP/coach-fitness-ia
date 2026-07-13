@@ -6,10 +6,7 @@ import { RAG_ENABLED } from './rag-feature.token';
 describe('ragFeatureGuard', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [
-        provideRouter([]),
-        { provide: RAG_ENABLED, useValue: true },
-      ],
+      providers: [provideRouter([]), { provide: RAG_ENABLED, useValue: true }],
     });
   });
 

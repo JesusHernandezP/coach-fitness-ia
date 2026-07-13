@@ -33,10 +33,12 @@ describe('DocumentsService', () => {
   });
 
   it('loads status and user documents from exact endpoints', () => {
-    service.status().subscribe(value => expect(value.enabled).toBe(true));
-    http.expectOne(`${environment.apiUrl}/knowledge/status`).flush({ enabled: true, available: true });
+    service.status().subscribe((value) => expect(value.enabled).toBe(true));
+    http
+      .expectOne(`${environment.apiUrl}/knowledge/status`)
+      .flush({ enabled: true, available: true });
 
-    service.listDocuments().subscribe(value => expect(value[0].id).toBe(DOCUMENT_ID));
+    service.listDocuments().subscribe((value) => expect(value[0].id).toBe(DOCUMENT_ID));
     http.expectOne(`${environment.apiUrl}/knowledge/documents`).flush([DOCUMENT_READY]);
   });
 

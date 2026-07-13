@@ -49,9 +49,7 @@ describe('DocumentsComponent', () => {
 
   it('maps a 422 upload to an actionable error', async () => {
     const { fixture, service } = await setup({
-      upload: vi.fn().mockReturnValue(
-        throwError(() => new HttpErrorResponse({ status: 422 })),
-      ),
+      upload: vi.fn().mockReturnValue(throwError(() => new HttpErrorResponse({ status: 422 }))),
     });
     fixture.detectChanges();
 

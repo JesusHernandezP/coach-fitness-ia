@@ -32,42 +32,66 @@ const MAX_FILE_SIZE_BYTES = 15 * 1024 * 1024;
       <p class="upload-status" aria-live="polite">{{ error() }}</p>
     </section>
   `,
-  styles: [`
-    .upload-card {
-      display: grid;
-      gap: 1rem;
-      padding: 1.25rem;
-      border: 1px solid rgba(212, 178, 0, 0.18);
-      border-radius: 18px;
-      background: linear-gradient(180deg, rgba(26, 26, 26, 0.96), rgba(15, 15, 15, 0.94));
-    }
-    .upload-eyebrow {
-      margin: 0 0 0.35rem;
-      color: #d4b200;
-      text-transform: uppercase;
-      letter-spacing: 0.16em;
-      font-size: 0.68rem;
-      font-weight: 700;
-    }
-    h2 { margin: 0; font-size: 1.3rem; }
-    .upload-help, .upload-status { margin: 0; color: #a3a3a3; font-size: 0.92rem; }
-    .upload-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
-    input[type='file'] { position: absolute; opacity: 0; pointer-events: none; }
-    .upload-button, .upload-cta {
-      border-radius: 999px;
-      padding: 0.8rem 1.2rem;
-      border: 1px solid rgba(212, 178, 0, 0.24);
-      background: rgba(212, 178, 0, 0.08);
-      color: #f4e7a1;
-      cursor: pointer;
-      font: inherit;
-    }
-    .upload-cta[disabled], .upload-button.is-disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-    .upload-status { min-height: 1.25rem; color: #f7b1b1; }
-  `],
+  styles: [
+    `
+      .upload-card {
+        display: grid;
+        gap: 1rem;
+        padding: 1.25rem;
+        border: 1px solid rgba(212, 178, 0, 0.18);
+        border-radius: 18px;
+        background: linear-gradient(180deg, rgba(26, 26, 26, 0.96), rgba(15, 15, 15, 0.94));
+      }
+      .upload-eyebrow {
+        margin: 0 0 0.35rem;
+        color: #d4b200;
+        text-transform: uppercase;
+        letter-spacing: 0.16em;
+        font-size: 0.68rem;
+        font-weight: 700;
+      }
+      h2 {
+        margin: 0;
+        font-size: 1.3rem;
+      }
+      .upload-help,
+      .upload-status {
+        margin: 0;
+        color: #a3a3a3;
+        font-size: 0.92rem;
+      }
+      .upload-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        align-items: center;
+      }
+      input[type='file'] {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+      }
+      .upload-button,
+      .upload-cta {
+        border-radius: 999px;
+        padding: 0.8rem 1.2rem;
+        border: 1px solid rgba(212, 178, 0, 0.24);
+        background: rgba(212, 178, 0, 0.08);
+        color: #f4e7a1;
+        cursor: pointer;
+        font: inherit;
+      }
+      .upload-cta[disabled],
+      .upload-button.is-disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+      .upload-status {
+        min-height: 1.25rem;
+        color: #f7b1b1;
+      }
+    `,
+  ],
 })
 export class DocumentUploadComponent {
   readonly uploading = input(false);
@@ -101,7 +125,8 @@ export class DocumentUploadComponent {
 
   private validate(file: File): string {
     const looksLikePdf =
-      file.name.toLowerCase().endsWith('.pdf') && (file.type === '' || file.type === 'application/pdf');
+      file.name.toLowerCase().endsWith('.pdf') &&
+      (file.type === '' || file.type === 'application/pdf');
 
     if (!looksLikePdf) {
       return 'Selecciona un archivo PDF.';

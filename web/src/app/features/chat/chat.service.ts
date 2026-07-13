@@ -2,7 +2,11 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 
-export interface Conversation { id: number; title: string; createdAt: string; }
+export interface Conversation {
+  id: number;
+  title: string;
+  createdAt: string;
+}
 export type GroundingStatus = 'GROUNDED' | 'GENERAL_FALLBACK';
 
 export interface ChatCitation {
@@ -46,6 +50,8 @@ export class ChatService {
   }
 
   sendMessage(conversationId: number, content: string) {
-    return this.http.post<ChatMessage>(`${this.base}/conversations/${conversationId}/messages`, { content });
+    return this.http.post<ChatMessage>(`${this.base}/conversations/${conversationId}/messages`, {
+      content,
+    });
   }
 }

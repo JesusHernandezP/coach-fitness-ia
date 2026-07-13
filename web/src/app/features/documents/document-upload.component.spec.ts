@@ -23,7 +23,10 @@ describe('DocumentUploadComponent', () => {
 
   it.each([
     [new File(['x'], 'guide.txt', { type: 'text/plain' }), 'Selecciona un archivo PDF.'],
-    [new File([new Uint8Array(15 * 1024 * 1024 + 1)], 'large.pdf', { type: 'application/pdf' }), 'El PDF supera 15 MB.'],
+    [
+      new File([new Uint8Array(15 * 1024 * 1024 + 1)], 'large.pdf', { type: 'application/pdf' }),
+      'El PDF supera 15 MB.',
+    ],
   ])('rejects invalid client files', async (file: File, expected: string) => {
     const fixture = await setup();
 
