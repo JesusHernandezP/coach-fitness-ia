@@ -200,7 +200,7 @@ public class PythonRagClient {
       org.springframework.http.HttpRequest request, ClientHttpResponse response)
       throws IOException {
     RagErrorResponse error = readError(response);
-    throw new RagUnavailableException(error.code(), safeMessage(error));
+    throw new RagUnavailableException(error.code(), UNAVAILABLE_MESSAGE);
   }
 
   private void handleKnowledgeError(
@@ -212,7 +212,7 @@ public class PythonRagClient {
         && (status == HttpStatus.BAD_REQUEST
             || status == HttpStatus.PAYLOAD_TOO_LARGE
             || status == HttpStatus.UNPROCESSABLE_ENTITY)) {
-      throw new KnowledgeException(status, error.code(), safeMessage(error));
+      throw new KnowledgeException(status, error.code(), publicKnowledgeMessage(status));
     }
     throw new RagUnavailableException(error.code(), UNAVAILABLE_MESSAGE);
   }
@@ -236,9 +236,12 @@ public class PythonRagClient {
         null);
   }
 
-  private String safeMessage(RagErrorResponse error) {
-    return error.message() == null || error.message().isBlank()
-        ? UNAVAILABLE_MESSAGE
-        : error.message();
+  private String publicKnowledgeMessage(HttpStatus status) {
+    return switch (status) {
+      case BAD_REQUEST -> "El archivo debe ser un PDF valido";
+      case PAYLOAD_TOO_LARGE -> "El PDF supera 15 MB";
+      case UNPROCESSABLE_ENTITY -> "El PDF no se pudo procesar";
+      default -> UNAVAILABLE_MESSAGE;
+    };
   }
 }

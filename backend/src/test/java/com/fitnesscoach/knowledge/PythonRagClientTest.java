@@ -25,6 +25,8 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -150,14 +152,21 @@ class PythonRagClientTest {
     uploadServer.verify();
   }
 
-  @Test
-  void uploadPreservesKnownClientErrorStatusAndCode() {
+  @ParameterizedTest
+  @CsvSource({
+    "400,INVALID_PDF,El archivo debe ser un PDF valido",
+    "413,FILE_TOO_LARGE,El PDF supera 15 MB",
+    "422,NO_EXTRACTABLE_TEXT,El PDF no se pudo procesar"
+  })
+  void uploadPreservesKnownClientErrorStatusAndCodeWithoutLeakingUpstreamMessage(
+      int statusCode, String code, String expectedMessage) {
+    HttpStatus status = HttpStatus.valueOf(statusCode);
     uploadServer
         .expect(requestTo("http://rag-service:8000/internal/v1/documents"))
         .andRespond(
-            withStatus(HttpStatus.PAYLOAD_TOO_LARGE)
+            withStatus(status)
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(errorJson(413, "FILE_TOO_LARGE")));
+                .body(errorJson(statusCode, code)));
 
     MockMultipartFile file =
         new MockMultipartFile(
@@ -168,8 +177,35 @@ class PythonRagClientTest {
         .satisfies(
             error -> {
               KnowledgeException known = (KnowledgeException) error;
-              assertThat(known.status()).isEqualTo(HttpStatus.PAYLOAD_TOO_LARGE);
-              assertThat(known.code()).isEqualTo("FILE_TOO_LARGE");
+              assertThat(known.status()).isEqualTo(status);
+              assertThat(known.code()).isEqualTo(code);
+              assertThat(known.getMessage())
+                  .isEqualTo(expectedMessage)
+                  .doesNotContain("rag-service", "/internal/");
+            });
+  }
+
+  @Test
+  void uploadMapsServerFailureToUnavailableWithoutLeakingUpstreamMessage() {
+    uploadServer
+        .expect(requestTo("http://rag-service:8000/internal/v1/documents"))
+        .andRespond(
+            withStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(errorJson(500, "STORAGE_UNAVAILABLE")));
+    MockMultipartFile file =
+        new MockMultipartFile(
+            "file", "guide.pdf", MediaType.APPLICATION_PDF_VALUE, "%PDF-".getBytes());
+
+    assertThatThrownBy(() -> client.upload(17L, file))
+        .isInstanceOf(RagUnavailableException.class)
+        .satisfies(
+            error -> {
+              RagUnavailableException unavailable = (RagUnavailableException) error;
+              assertThat(unavailable.code()).isEqualTo("STORAGE_UNAVAILABLE");
+              assertThat(unavailable.getMessage())
+                  .isEqualTo("Knowledge service is temporarily unavailable")
+                  .doesNotContain("rag-service", "/internal/");
             });
   }
 
@@ -186,9 +222,13 @@ class PythonRagClientTest {
             () -> client.answer(7L, new RagAnswerRequest("question", "context", List.of(), 5)))
         .isInstanceOf(RagUnavailableException.class)
         .satisfies(
-            error ->
-                assertThat(((RagUnavailableException) error).code())
-                    .isEqualTo("MODEL_UNAVAILABLE"));
+            error -> {
+              RagUnavailableException unavailable = (RagUnavailableException) error;
+              assertThat(unavailable.code()).isEqualTo("MODEL_UNAVAILABLE");
+              assertThat(unavailable.getMessage())
+                  .isEqualTo("Knowledge service is temporarily unavailable")
+                  .doesNotContain("rag-service", "/internal/");
+            });
   }
 
   @Test
@@ -246,7 +286,7 @@ class PythonRagClientTest {
   private String errorJson(int status, String code) {
     return """
         {"timestamp":"2026-07-13T10:00:00Z","status":%d,"error":"error","code":"%s",
-         "message":"safe message","path":"/internal/v1/documents",
+         "message":"private http://rag-service:8000/internal/v1/documents detail","path":"/internal/v1/documents",
          "traceId":"1a42f2ca-1ea4-4b35-a78f-75927880c78c"}
         """
         .formatted(status, code);

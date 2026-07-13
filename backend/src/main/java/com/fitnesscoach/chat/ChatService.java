@@ -19,6 +19,7 @@ public class ChatService {
 
   private final ChatConversationRepository conversationRepo;
   private final ChatMessageRepository messageRepo;
+  private final ChatMessagePersistenceService userMessagePersistence;
   private final PendingAiActionRepository pendingAiActionRepository;
   private final AiCoachService aiCoachService;
   private final RagMetadataCodec ragMetadataCodec;
@@ -52,13 +53,7 @@ public class ChatService {
 
     ChatConversation conversation = resolveConversation(conversationId, userId);
 
-    ChatMessage userMsg =
-        messageRepo.save(
-            ChatMessage.builder()
-                .conversation(conversation)
-                .role(MessageRole.user)
-                .content(req.content())
-                .build());
+    ChatMessage userMsg = userMessagePersistence.saveUserMessage(conversationId, req.content());
 
     boolean hasPendingAction =
         pendingAiActionRepository.countByUserIdAndConversationIdAndStatusAndExpiresAtAfter(

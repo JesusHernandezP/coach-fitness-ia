@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -25,6 +27,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -33,6 +36,7 @@ class ChatServiceTest {
 
   @Mock ChatConversationRepository conversationRepo;
   @Mock ChatMessageRepository messageRepo;
+  @Mock ChatMessagePersistenceService userMessagePersistence;
   @Mock PendingAiActionRepository pendingAiActionRepository;
   @Mock AiCoachService aiCoachService;
 
@@ -45,7 +49,12 @@ class ChatServiceTest {
     RagMetadataCodec codec = new RagMetadataCodec(new ObjectMapper().findAndRegisterModules());
     chatService =
         new ChatService(
-            conversationRepo, messageRepo, pendingAiActionRepository, aiCoachService, codec);
+            conversationRepo,
+            messageRepo,
+            userMessagePersistence,
+            pendingAiActionRepository,
+            aiCoachService,
+            codec);
   }
 
   @Test
@@ -68,7 +77,7 @@ class ChatServiceTest {
 
   @Test
   void sendMessageReturnsPlainAssistantReplyUnderRateLimit() {
-    ChatConversation conversation = arrangeSend(List.of());
+    ChatConversation conversation = arrangeSuccessfulSend(List.of());
     when(aiCoachService.answer(eq(1L), eq(conversation), eq("hola"), any(), eq(false)))
         .thenReturn(AiCoachReply.plain("Hola! Como puedo ayudarte?"));
 
@@ -82,7 +91,7 @@ class ChatServiceTest {
 
   @Test
   void sendMessagePersistsAndReturnsGroundedMetadata() {
-    ChatConversation conversation = arrangeSend(List.of());
+    ChatConversation conversation = arrangeSuccessfulSend(List.of());
     RagAnswerResponse grounded = groundedResponse();
     when(aiCoachService.answer(eq(1L), eq(conversation), eq("pregunta"), any(), anyBoolean()))
         .thenReturn(AiCoachReply.grounded("Respuesta [S1]", grounded));
@@ -90,12 +99,28 @@ class ChatServiceTest {
     MessageResponse result = chatService.sendMessage(1L, 1L, new ChatRequest("pregunta"));
 
     ArgumentCaptor<ChatMessage> saved = ArgumentCaptor.forClass(ChatMessage.class);
-    verify(messageRepo, times(2)).save(saved.capture());
-    assertThat(saved.getAllValues().get(1).getRagMetadata()).contains("GROUNDED", "S1");
+    verify(userMessagePersistence).saveUserMessage(1L, "pregunta");
+    verify(messageRepo, times(1)).save(saved.capture());
+    assertThat(saved.getValue().getRagMetadata()).contains("GROUNDED", "S1");
     assertThat(result.groundingStatus()).isEqualTo(GroundingStatus.GROUNDED);
     assertThat(result.citations()).singleElement().extracting("sourceId").isEqualTo("S1");
     assertThat(result.traceId()).isEqualTo(grounded.traceId());
     assertThat(result.promptVersion()).isEqualTo("rag-v1");
+  }
+
+  @Test
+  void providerFailureOccursAfterDurableUserMessageAndBeforeAssistantPersistence() {
+    ChatConversation conversation = arrangeSend(List.of());
+    when(aiCoachService.answer(eq(1L), eq(conversation), eq("hola"), any(), eq(false)))
+        .thenThrow(new IllegalStateException("both providers unavailable"));
+
+    assertThatThrownBy(() -> chatService.sendMessage(1L, 1L, new ChatRequest("hola")))
+        .isInstanceOf(IllegalStateException.class);
+
+    InOrder order = inOrder(userMessagePersistence, aiCoachService);
+    order.verify(userMessagePersistence).saveUserMessage(1L, "hola");
+    order.verify(aiCoachService).answer(eq(1L), eq(conversation), eq("hola"), any(), eq(false));
+    verify(messageRepo, never()).save(any());
   }
 
   @Test
@@ -134,7 +159,7 @@ class ChatServiceTest {
               .createdAt(Instant.parse("2026-07-13T10:00:00Z").plusSeconds(index))
               .build());
     }
-    ChatConversation arranged = arrangeSend(previous);
+    ChatConversation arranged = arrangeSuccessfulSend(previous);
     when(aiCoachService.answer(eq(1L), eq(arranged), eq("current"), any(), eq(false)))
         .thenReturn(AiCoachReply.plain("reply"));
 
@@ -165,18 +190,33 @@ class ChatServiceTest {
     ChatConversation conversation = conversation();
     when(messageRepo.countByConversationUserIdAndCreatedAtAfter(eq(1L), any())).thenReturn(0L);
     when(conversationRepo.findByIdAndUserId(1L, 1L)).thenReturn(Optional.of(conversation));
-    when(messageRepo.save(any()))
+    when(userMessagePersistence.saveUserMessage(eq(1L), any()))
         .thenAnswer(
-            invocation -> {
-              ChatMessage message = invocation.getArgument(0);
-              message.setId(message.getRole() == MessageRole.user ? 10L : 11L);
-              message.setCreatedAt(Instant.parse("2026-07-13T10:00:00Z"));
-              return message;
-            });
+            invocation ->
+                ChatMessage.builder()
+                    .id(10L)
+                    .conversation(conversation)
+                    .role(MessageRole.user)
+                    .content(invocation.getArgument(1))
+                    .createdAt(Instant.parse("2026-07-13T10:00:00Z"))
+                    .build());
     when(messageRepo.findByConversationIdOrderByCreatedAtAsc(1L)).thenReturn(history);
     when(pendingAiActionRepository.countByUserIdAndConversationIdAndStatusAndExpiresAtAfter(
             eq(1L), eq(1L), eq(PendingAiActionStatus.pending), any()))
         .thenReturn(0L);
+    return conversation;
+  }
+
+  private ChatConversation arrangeSuccessfulSend(List<ChatMessage> history) {
+    ChatConversation conversation = arrangeSend(history);
+    when(messageRepo.save(any()))
+        .thenAnswer(
+            invocation -> {
+              ChatMessage message = invocation.getArgument(0);
+              message.setId(11L);
+              message.setCreatedAt(Instant.parse("2026-07-13T10:00:00Z"));
+              return message;
+            });
     return conversation;
   }
 
