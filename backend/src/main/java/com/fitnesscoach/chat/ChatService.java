@@ -64,7 +64,7 @@ public class ChatService {
                 userId, conversationId, PendingAiActionStatus.pending, Instant.now())
             > 0;
 
-    String reply =
+    AiCoachReply reply =
         aiCoachService.answer(
             userId,
             conversation,
@@ -77,7 +77,7 @@ public class ChatService {
             ChatMessage.builder()
                 .conversation(conversation)
                 .role(MessageRole.assistant)
-                .content(reply)
+                .content(reply.content())
                 .build());
 
     return MessageResponse.from(assistantMsg);

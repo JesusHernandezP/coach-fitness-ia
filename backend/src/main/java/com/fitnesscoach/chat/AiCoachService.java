@@ -1,5 +1,11 @@
 package com.fitnesscoach.chat;
 
+import com.fitnesscoach.knowledge.PythonRagClient;
+import com.fitnesscoach.knowledge.RagAnswerRequest;
+import com.fitnesscoach.knowledge.RagAnswerResponse;
+import com.fitnesscoach.knowledge.RagHistoryMessage;
+import com.fitnesscoach.knowledge.RagProperties;
+import com.fitnesscoach.knowledge.RagUnavailableException;
 import com.fitnesscoach.nutrition.DailyNutritionSummary;
 import com.fitnesscoach.nutrition.FoodLogResponse;
 import com.fitnesscoach.nutrition.FoodLogService;
@@ -8,11 +14,15 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
 public class AiCoachService {
+
+  private static final Logger log = LoggerFactory.getLogger(AiCoachService.class);
 
   private static final String SYSTEM_PROMPT =
       "Eres un coach personal con doble rol de nutricionista certificado y entrenador fisico. "
@@ -24,8 +34,10 @@ public class AiCoachService {
   private final FoodLogService foodLogService;
   private final AiMemoryService aiMemoryService;
   private final GroqClient groqClient;
+  private final PythonRagClient pythonRagClient;
+  private final RagProperties ragProperties;
 
-  public String answer(
+  public AiCoachReply answer(
       Long userId,
       ChatConversation conversation,
       String userText,
@@ -36,14 +48,16 @@ public class AiCoachService {
     String normalized = normalize(userText);
 
     if (!context.hasProfile()) {
-      return "Necesito que completes tu perfil primero para darte calculos fiables y registrar comidas.";
+      return AiCoachReply.plain(
+          "Necesito que completes tu perfil primero para darte calculos fiables y registrar comidas.");
     }
 
     if (isPendingRejection(normalized) && hasPendingAction) {
       PendingAiAction action =
           pendingAiActionService.findActivePending(userId, conversation.getId());
       pendingAiActionService.reject(action);
-      return "Entendido. No registro esa comida. Si quieres, dame una version corregida y la vuelvo a estimar.";
+      return AiCoachReply.plain(
+          "Entendido. No registro esa comida. Si quieres, dame una version corregida y la vuelvo a estimar.");
     }
 
     if (isPendingConfirmation(normalized) && hasPendingAction) {
@@ -51,42 +65,64 @@ public class AiCoachService {
           pendingAiActionService.findActivePending(userId, conversation.getId());
       FoodLogResponse saved = pendingAiActionService.confirmFoodLog(action);
       DailyNutritionSummary summary = foodLogService.todaySummary(userId);
-      return String.format(
-          Locale.US,
-          "Listo. He registrado \"%s\" con %.0f kcal. Ahora te quedan %.0f kcal y %.0f g de proteina hoy.",
-          saved.description(),
-          saved.calories(),
-          value(summary.remainingCalories()),
-          value(summary.remainingProteinG()));
+      return AiCoachReply.plain(
+          String.format(
+              Locale.US,
+              "Listo. He registrado \"%s\" con %.0f kcal. Ahora te quedan %.0f kcal y %.0f g de proteina hoy.",
+              saved.description(),
+              saved.calories(),
+              value(summary.remainingCalories()),
+              value(summary.remainingProteinG())));
     }
 
     if (asksForRemaining(normalized)) {
       DailyNutritionSummary summary = foodLogService.todaySummary(userId);
-      return String.format(
-          Locale.US,
-          "Hoy llevas %.0f kcal, %.0f g de proteina, %.0f g de carbs y %.0f g de grasa. Te quedan %.0f kcal y %.0f g de proteina.",
-          summary.consumedCalories(),
-          summary.consumedProteinG(),
-          summary.consumedCarbsG(),
-          summary.consumedFatG(),
-          value(summary.remainingCalories()),
-          value(summary.remainingProteinG()));
+      return AiCoachReply.plain(
+          String.format(
+              Locale.US,
+              "Hoy llevas %.0f kcal, %.0f g de proteina, %.0f g de carbs y %.0f g de grasa. Te quedan %.0f kcal y %.0f g de proteina.",
+              summary.consumedCalories(),
+              summary.consumedProteinG(),
+              summary.consumedCarbsG(),
+              summary.consumedFatG(),
+              value(summary.remainingCalories()),
+              value(summary.remainingProteinG())));
     }
 
     if (looksLikeMealLog(normalized)) {
       FoodEstimate estimate = foodEstimationService.estimate(userText, context.prompt());
       pendingAiActionService.createFoodLogAction(conversation, estimate);
-      return String.format(
-          Locale.US,
-          "He estimado esta comida: %s, %.0f kcal, %.0f g proteina, %.0f g carbs y %.0f g grasa. Si quieres que la registre, responde \"si, registralo\".",
-          estimate.description(),
-          estimate.calories(),
-          value(estimate.proteinG()),
-          value(estimate.carbsG()),
-          value(estimate.fatG()));
+      return AiCoachReply.plain(
+          String.format(
+              Locale.US,
+              "He estimado esta comida: %s, %.0f kcal, %.0f g proteina, %.0f g carbs y %.0f g grasa. Si quieres que la registre, responde \"si, registralo\".",
+              estimate.description(),
+              estimate.calories(),
+              value(estimate.proteinG()),
+              value(estimate.carbsG()),
+              value(estimate.fatG())));
     }
 
-    return groqClient.complete(buildMessages(context.prompt(), history, userText));
+    if (!ragProperties.enabled()) {
+      return AiCoachReply.generalFallback(
+          groqClient.complete(buildMessages(context.prompt(), history, userText)));
+    }
+    try {
+      RagAnswerResponse rag =
+          pythonRagClient.answer(userId, ragRequest(userText, context.prompt(), history));
+      if (rag.isGrounded()) {
+        return AiCoachReply.grounded(rag.answer(), rag);
+      }
+      if (rag.isAbstention()) {
+        String fallback = groqClient.complete(buildMessages(context.prompt(), history, userText));
+        return AiCoachReply.generalFallback(fallback, rag);
+      }
+      throw new RagUnavailableException("RAG_INVALID_RESPONSE", "Invalid RAG response contract");
+    } catch (RagUnavailableException exception) {
+      log.warn("RAG answer unavailable; using general fallback code={}", exception.code());
+      return AiCoachReply.generalFallback(
+          groqClient.complete(buildMessages(context.prompt(), history, userText)));
+    }
   }
 
   boolean asksForRemaining(String text) {
@@ -130,6 +166,35 @@ public class AiCoachService {
     messages.addAll(history);
     messages.add(Map.of("role", "user", "content", userText));
     return messages;
+  }
+
+  private RagAnswerRequest ragRequest(
+      String userText, String contextPrompt, List<Map<String, String>> history) {
+    List<RagHistoryMessage> validHistory =
+        (history == null ? List.<Map<String, String>>of() : history)
+            .stream()
+                .filter(message -> message != null)
+                .filter(
+                    message ->
+                        "user".equals(message.get("role"))
+                            || "assistant".equals(message.get("role")))
+                .map(
+                    message ->
+                        new RagHistoryMessage(
+                            message.get("role"),
+                            truncate(message.get("content"), ragProperties.messageMaxChars())))
+                .toList();
+    int fromIndex = Math.max(0, validHistory.size() - ragProperties.historyLimit());
+    return new RagAnswerRequest(
+        truncate(userText, ragProperties.messageMaxChars()),
+        truncate(contextPrompt, ragProperties.contextMaxChars()),
+        validHistory.subList(fromIndex, validHistory.size()),
+        ragProperties.topK());
+  }
+
+  private String truncate(String value, int maxChars) {
+    String safeValue = value == null ? "" : value;
+    return safeValue.length() <= maxChars ? safeValue : safeValue.substring(0, maxChars);
   }
 
   private String normalize(String text) {

@@ -75,7 +75,7 @@ class ChatServiceTest {
             eq(1L), eq(1L), eq(PendingAiActionStatus.pending), any()))
         .thenReturn(0L);
     when(aiCoachService.answer(eq(1L), eq(conv), eq("hola"), any(), eq(false)))
-        .thenReturn("Hola! Como puedo ayudarte?");
+        .thenReturn(AiCoachReply.plain("Hola! Como puedo ayudarte?"));
 
     MessageResponse res = chatService.sendMessage(1L, 1L, new ChatRequest("hola"));
 
