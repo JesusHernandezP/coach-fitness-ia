@@ -63,3 +63,6 @@ secrets/
 
 # Local worktrees
 .worktrees/
+
+# Local agent scratch
+.superpowers/

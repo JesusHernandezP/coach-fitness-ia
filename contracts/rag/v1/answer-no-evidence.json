@@ -1,0 +1,9 @@
+{
+  "answer": null,
+  "groundingStatus": "NO_EVIDENCE",
+  "citations": [],
+  "traceId": "1a42f2ca-1ea4-4b35-a78f-75927880c78c",
+  "latencyMs": 31,
+  "promptVersion": "rag-answer-v1",
+  "model": null
+}
