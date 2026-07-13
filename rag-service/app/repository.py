@@ -6,7 +6,9 @@ import numpy as np
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
-from app.schemas import ChunkDraft, DocumentResponse, PageText
+from app.schemas import CandidateSet, ChunkDraft, DocumentResponse, PageText, SearchHit
+
+_CANDIDATE_LIMIT = 20
 
 
 class RagRepository:
@@ -118,6 +120,75 @@ class RagRepository:
             createdAt=created_at,
         )
 
+    def hybrid_candidates(
+        self,
+        user_id: int,
+        query: str,
+        query_embedding: list[float],
+    ) -> CandidateSet:
+        with (
+            self.pool.connection() as connection,
+            connection.cursor(row_factory=dict_row) as cursor,
+        ):
+            document_count = cursor.execute(
+                """
+                SELECT count(*) AS document_count
+                FROM rag.documents
+                WHERE user_id = %(user_id)s AND status = 'READY'
+                """,
+                {"user_id": user_id},
+            ).fetchone()["document_count"]
+            vector_rows = cursor.execute(
+                """
+                SELECT c.id, c.document_id, d.original_filename, c.page_number,
+                       c.content,
+                       1 - (c.embedding <=> %(embedding)s) AS vector_similarity
+                FROM rag.chunks c
+                JOIN rag.documents d
+                  ON d.id = c.document_id AND d.user_id = c.user_id
+                WHERE c.user_id = %(user_id)s AND d.status = 'READY'
+                ORDER BY c.embedding <=> %(embedding)s
+                LIMIT %(limit)s
+                """,
+                {
+                    "user_id": user_id,
+                    "embedding": np.asarray(query_embedding, dtype=np.float32),
+                    "limit": _CANDIDATE_LIMIT,
+                },
+            ).fetchall()
+            lexical_rows = cursor.execute(
+                """
+                WITH query AS (
+                    SELECT plainto_tsquery('spanish', %(query)s) AS value
+                )
+                SELECT c.id, c.document_id, d.original_filename, c.page_number,
+                       c.content,
+                       ts_rank_cd(c.textsearch, query.value) AS lexical_score
+                FROM rag.chunks c
+                JOIN rag.documents d
+                  ON d.id = c.document_id AND d.user_id = c.user_id
+                CROSS JOIN query
+                WHERE c.user_id = %(user_id)s
+                  AND d.status = 'READY'
+                  AND c.textsearch @@ query.value
+                ORDER BY lexical_score DESC, c.id ASC
+                LIMIT %(limit)s
+                """,
+                {
+                    "user_id": user_id,
+                    "query": query,
+                    "limit": _CANDIDATE_LIMIT,
+                },
+            ).fetchall()
+
+        vector_hits = [
+            self._vector_hit_from_row(row, rank) for rank, row in enumerate(vector_rows, start=1)
+        ]
+        lexical_hits = [
+            self._lexical_hit_from_row(row, rank) for rank, row in enumerate(lexical_rows, start=1)
+        ]
+        return CandidateSet(int(document_count), vector_hits, lexical_hits)
+
     @staticmethod
     def _document_from_row(row: dict[str, object]) -> DocumentResponse:
         return DocumentResponse(
@@ -128,4 +199,28 @@ class RagRepository:
             ocrPageCount=row["ocr_page_count"],
             chunkCount=row["chunk_count"],
             createdAt=row["created_at"],
+        )
+
+    @staticmethod
+    def _vector_hit_from_row(row: dict[str, object], rank: int) -> SearchHit:
+        return SearchHit(
+            chunk_id=int(row["id"]),
+            document_id=row["document_id"],
+            file_name=str(row["original_filename"]),
+            page=int(row["page_number"]),
+            content=str(row["content"]),
+            vector_rank=rank,
+            vector_similarity=float(row["vector_similarity"]),
+        )
+
+    @staticmethod
+    def _lexical_hit_from_row(row: dict[str, object], rank: int) -> SearchHit:
+        return SearchHit(
+            chunk_id=int(row["id"]),
+            document_id=row["document_id"],
+            file_name=str(row["original_filename"]),
+            page=int(row["page_number"]),
+            content=str(row["content"]),
+            lexical_rank=rank,
+            lexical_score=float(row["lexical_score"]),
         )

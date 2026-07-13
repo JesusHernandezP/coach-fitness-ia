@@ -28,6 +28,35 @@ class IngestResult:
     created: bool
 
 
+@dataclass(frozen=True)
+class SearchHit:
+    chunk_id: int
+    document_id: UUID
+    file_name: str
+    page: int
+    content: str
+    vector_rank: int | None = None
+    lexical_rank: int | None = None
+    vector_similarity: float | None = None
+    lexical_score: float | None = None
+    rrf_score: float = 0.0
+
+
+@dataclass(frozen=True)
+class CandidateSet:
+    document_count: int
+    vector_hits: list[SearchHit]
+    lexical_hits: list[SearchHit]
+
+
+@dataclass(frozen=True)
+class RetrievalResult:
+    status: Literal["GROUNDED", "NO_EVIDENCE", "NO_DOCUMENTS"]
+    hits: list[SearchHit]
+    vector_similarity_max: float
+    lexical_hit_count: int
+
+
 class DocumentResponse(BaseModel):
     model_config = ConfigDict(populate_by_name=True, serialize_by_alias=True)
 

@@ -70,6 +70,7 @@ def authenticated_client(
     from app.db import Database
     from app.main import create_app
     from app.repository import RagRepository
+    from app.retrieval import RetrievalService
     from app.services import DocumentService
 
     database = Database(test_database_url)
@@ -81,9 +82,23 @@ def authenticated_client(
     application.state.embeddings = embeddings
     application.state.repository = repository
     application.state.document_service = DocumentService(settings, repository, embeddings)
+    application.state.retrieval_service = RetrievalService(settings, repository, embeddings)
     try:
         with TestClient(application, headers=auth_headers) as test_client:
             yield test_client
+    finally:
+        database.close()
+
+
+@pytest.fixture
+def rag_repository(db_connection, test_database_url):
+    from app.db import Database
+    from app.repository import RagRepository
+
+    database = Database(test_database_url)
+    database.open()
+    try:
+        yield RagRepository(database.pool, embedding_model="test-model@revision")
     finally:
         database.close()
 

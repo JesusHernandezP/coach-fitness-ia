@@ -10,7 +10,8 @@ from app.db import Database
 from app.embeddings import EmbeddingService
 from app.errors import RagHttpError, rag_http_error_handler
 from app.repository import RagRepository
-from app.routes import documents, health
+from app.retrieval import RetrievalService
+from app.routes import documents, health, search
 from app.services import DocumentService
 
 
@@ -29,6 +30,11 @@ def runtime_lifespan(settings: Settings):
             application.state.embeddings = embeddings
             application.state.repository = repository
             application.state.document_service = DocumentService(
+                settings,
+                repository,
+                embeddings,
+            )
+            application.state.retrieval_service = RetrievalService(
                 settings,
                 repository,
                 embeddings,
@@ -55,6 +61,7 @@ def create_app(
     application.state.settings = resolved_settings
     application.include_router(health.router)
     application.include_router(documents.router)
+    application.include_router(search.router)
     application.add_exception_handler(RagHttpError, rag_http_error_handler)
     return application
 
