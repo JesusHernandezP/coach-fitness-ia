@@ -10,11 +10,13 @@ class FrameworkRetrievalService:
         self.retriever = retriever
 
     def retrieve(self, user_id: int, query: str, top_k: int = 5) -> RetrievalResult:
-        del user_id
         try:
-            raw_hits = list(self.retriever.retrieve(query) or [])
+            raw_result = self.retriever.retrieve(query)
         except TypeError:
-            raw_hits = list(self.retriever.retrieve(user_id, query, top_k) or [])
+            raw_result = self.retriever.retrieve(user_id, query, top_k)
+        if isinstance(raw_result, RetrievalResult):
+            return raw_result
+        raw_hits = list(raw_result or [])
         if not raw_hits:
             return RetrievalResult("NO_EVIDENCE", [], 0.0, 0)
 

@@ -2,7 +2,7 @@ from uuid import UUID
 
 from app.framework_ingest import build_framework_documents
 from app.framework_retrieval import FrameworkRetrievalService
-from app.schemas import ChunkDraft
+from app.schemas import ChunkDraft, RetrievalResult, SearchHit
 
 
 class RetrieverStub:
@@ -41,6 +41,27 @@ def test_framework_retrieval_returns_no_evidence_without_hits():
     assert result.hits == []
     assert result.vector_similarity_max == 0.0
     assert result.lexical_hit_count == 0
+
+
+def test_framework_retrieval_accepts_runtime_retrieval_result_shape():
+    class ExistingRetrievalServiceStub:
+        def retrieve(self, user_id, query, top_k=5):
+            hit = SearchHit(
+                chunk_id=7,
+                document_id=UUID("5d7a9fa4-bef7-4f7e-a88c-c5209862c942"),
+                file_name="guia.pdf",
+                page=4,
+                content="Prioriza carbohidratos alrededor del entrenamiento.",
+                rrf_score=0.91,
+            )
+            return RetrievalResult("GROUNDED", [hit], 0.91, 1)
+
+    service = FrameworkRetrievalService(retriever=ExistingRetrievalServiceStub())
+
+    result = service.retrieve(7, "carbohidratos", 5)
+
+    assert result.status == "GROUNDED"
+    assert result.hits[0].chunk_id == 7
 
 
 def test_framework_ingest_preserves_real_chunk_identity_metadata():

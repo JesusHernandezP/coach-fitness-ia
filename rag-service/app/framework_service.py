@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 from uuid import UUID
 
 from app.config import Settings
@@ -20,13 +21,14 @@ class FrameworkAnswerService:
         request_id: UUID,
         request: AnswerRequest,
     ) -> AnswerResponse:
+        started = time.monotonic_ns()
         retrieval = self.retrieval.retrieve(user_id, request.question, request.top_k)
         if retrieval.status != "GROUNDED":
             status = "NO_DOCUMENTS" if retrieval.status == "NO_DOCUMENTS" else "NO_EVIDENCE"
             return AnswerResponse.abstention(
                 status,
                 request_id,
-                latency_ms=0,
+                latency_ms=_elapsed_ms(started),
                 prompt_version=self.prompt_version,
                 rag_engine="framework",
             )
@@ -41,7 +43,7 @@ class FrameworkAnswerService:
             return AnswerResponse.abstention(
                 "NO_EVIDENCE",
                 request_id,
-                latency_ms=0,
+                latency_ms=_elapsed_ms(started),
                 prompt_version=self.prompt_version,
                 rag_engine="framework",
             )
@@ -58,8 +60,12 @@ class FrameworkAnswerService:
             generated.answer,
             citations,
             request_id,
-            latency_ms=0,
+            latency_ms=_elapsed_ms(started),
             prompt_version=self.prompt_version,
             model=self.settings.groq_model,
             rag_engine="framework",
         )
+
+
+def _elapsed_ms(started: int) -> int:
+    return (time.monotonic_ns() - started) // 1_000_000
