@@ -4,11 +4,19 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 
 from app.config import Settings, get_settings
 from app.db import Database
 from app.embeddings import EmbeddingService
-from app.errors import RagHttpError, rag_http_error_handler
+from app.errors import (
+    RagHttpError,
+    rag_http_error_handler,
+    request_validation_error_handler,
+)
+from app.framework_generation import FrameworkGenerationService
+from app.framework_retrieval import FrameworkRetrievalService
+from app.framework_service import FrameworkAnswerService
 from app.generation import GenerationService, GroqGenerationProvider
 from app.repository import RagRepository
 from app.retrieval import RetrievalService
@@ -17,6 +25,43 @@ from app.services import AnswerService, DocumentService
 
 
 def runtime_lifespan(settings: Settings):
+    class _FrameworkChainAdapter:
+        def __init__(self, generation_service: GenerationService) -> None:
+            self.generation_service = generation_service
+
+        def invoke(self, payload):
+            from app.schemas import HistoryMessage
+
+            hits = []
+            for source in payload.get("sources", []):
+                from uuid import UUID
+                from app.schemas import SearchHit
+
+                hits.append(
+                    SearchHit(
+                        chunk_id=source["chunk_id"],
+                        document_id=UUID(str(source["document_id"])),
+                        file_name=source["file_name"],
+                        page=source["page"],
+                        content=source["content"],
+                        rrf_score=source.get("score", 0.0),
+                    )
+                )
+            history = [
+                message
+                if isinstance(message, HistoryMessage)
+                else HistoryMessage.model_validate(message)
+                for message in payload.get("history", [])
+            ]
+            result = self.generation_service.generate(
+                question=payload["question"],
+                hits=hits,
+                user_context=payload.get("user_context", ""),
+                history=history,
+            )
+            citation_ids = [source_id for source_id, _ in result.sources]
+            return {"answer": result.answer, "citation_ids": citation_ids}
+
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         database = Database(settings.database_url)
@@ -43,10 +88,23 @@ def runtime_lifespan(settings: Settings):
             application.state.generation_service = GenerationService(
                 GroqGenerationProvider(settings)
             )
+            framework_chain = _FrameworkChainAdapter(application.state.generation_service)
+            application.state.framework_retrieval_service = FrameworkRetrievalService(
+                application.state.retrieval_service
+            )
+            application.state.framework_generation_service = FrameworkGenerationService(
+                framework_chain
+            )
+            application.state.framework_answer_service = FrameworkAnswerService(
+                settings,
+                application.state.framework_retrieval_service,
+                application.state.framework_generation_service,
+            )
             application.state.answer_service = AnswerService(
                 settings,
                 application.state.retrieval_service,
                 application.state.generation_service,
+                framework_service=application.state.framework_answer_service,
             )
             yield
         finally:
@@ -73,6 +131,10 @@ def create_app(
     application.include_router(search.router)
     application.include_router(answers.router)
     application.add_exception_handler(RagHttpError, rag_http_error_handler)
+    application.add_exception_handler(
+        RequestValidationError,
+        request_validation_error_handler,
+    )
     return application
 
 

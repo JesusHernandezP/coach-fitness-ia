@@ -30,9 +30,12 @@ class FrameworkGenerationService:
             "sources": [
                 {
                     "source_id": source_id,
+                    "chunk_id": hit.chunk_id,
+                    "document_id": str(hit.document_id),
                     "file_name": hit.file_name,
                     "page": hit.page,
                     "content": hit.content,
+                    "score": hit.rrf_score,
                 }
                 for source_id, hit in source_map.items()
             ],

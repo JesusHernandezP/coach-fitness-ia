@@ -11,7 +11,9 @@ from fastapi import UploadFile
 
 from app.chunking import chunk_pages
 from app.config import Settings
+from app.engines import resolve_rag_engine
 from app.errors import RagHttpError
+from app.observability import log_operation
 from app.pdf_ingest import extract_pages
 from app.repository import RagRepository
 from app.schemas import (
@@ -68,6 +70,36 @@ class DocumentService:
         self.embeddings = embeddings
 
     def ingest(self, user_id: int, upload: UploadFile) -> IngestResult:
+        started = time.monotonic_ns()
+        try:
+            result = self._ingest(user_id, upload)
+        except RagHttpError as error:
+            log_operation(
+                operation="ingest",
+                status="ERROR",
+                duration_ms=elapsed_ms(started),
+                error_code=error.code,
+            )
+            raise
+        except Exception:
+            log_operation(
+                operation="ingest",
+                status="ERROR",
+                duration_ms=elapsed_ms(started),
+                error_code="INTERNAL_ERROR",
+            )
+            raise
+        log_operation(
+            operation="ingest",
+            status="CREATED" if result.created else "DUPLICATE",
+            duration_ms=elapsed_ms(started),
+            page_count=result.document.page_count,
+            ocr_page_count=result.document.ocr_page_count,
+            chunk_count=result.document.chunk_count,
+        )
+        return result
+
+    def _ingest(self, user_id: int, upload: UploadFile) -> IngestResult:
         file_name = _safe_pdf_name(upload)
         with TemporaryDirectory(prefix="fitnesscoach-rag-") as directory:
             path = Path(directory) / "upload.pdf"
@@ -128,10 +160,12 @@ class AnswerService:
         settings: Settings,
         retrieval: AnswerRetriever,
         generator: AnswerGenerator,
+        framework_service=None,
     ) -> None:
         self.settings = settings
         self.retrieval = retrieval
         self.generator = generator
+        self.framework_service = framework_service
 
     def answer(
         self,
@@ -140,6 +174,53 @@ class AnswerService:
         request: AnswerRequest,
     ) -> AnswerResponse:
         started = time.monotonic_ns()
+        try:
+            response = self._answer(user_id, request_id, request, started)
+        except RagHttpError as error:
+            log_operation(
+                operation="answer",
+                status="ERROR",
+                duration_ms=elapsed_ms(started),
+                trace_id=str(request_id),
+                prompt_version=self.prompt_version,
+                error_code=error.code,
+            )
+            raise
+        except Exception:
+            log_operation(
+                operation="answer",
+                status="ERROR",
+                duration_ms=elapsed_ms(started),
+                trace_id=str(request_id),
+                prompt_version=self.prompt_version,
+                error_code="INTERNAL_ERROR",
+            )
+            raise
+        log_operation(
+            operation="answer",
+            status=response.grounding_status,
+            duration_ms=elapsed_ms(started),
+            trace_id=str(request_id),
+            model=response.model,
+            prompt_version=self.prompt_version,
+        )
+        return response
+
+    def _answer(
+        self,
+        user_id: int,
+        request_id: UUID,
+        request: AnswerRequest,
+        started: int,
+    ) -> AnswerResponse:
+        if resolve_rag_engine(request.rag_engine) == "framework":
+            if self.framework_service is None:
+                raise RagHttpError(
+                    503,
+                    "FRAMEWORK_ENGINE_UNAVAILABLE",
+                    "Motor framework no disponible",
+                )
+            return self.framework_service.answer(user_id, request_id, request)
         retrieval = self.retrieval.retrieve(user_id, request.question, request.top_k)
         if retrieval.status != "GROUNDED":
             status = "NO_DOCUMENTS" if retrieval.status == "NO_DOCUMENTS" else "NO_EVIDENCE"
