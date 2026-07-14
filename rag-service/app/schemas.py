@@ -7,6 +7,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.engines import RagEngine
+
 
 @dataclass(frozen=True)
 class PageText:
@@ -93,6 +95,7 @@ class AnswerRequest(BaseModel):
     user_context: str = Field("", alias="userContext", max_length=6000)
     history: list[HistoryMessage] = Field(default_factory=list, max_length=6)
     top_k: Literal[5] = Field(5, alias="topK")
+    rag_engine: RagEngine = Field("custom", alias="ragEngine")
 
 
 class CitationResponse(BaseModel):
@@ -136,6 +139,7 @@ class AnswerResponse(BaseModel):
     latency_ms: int = Field(alias="latencyMs", ge=0)
     prompt_version: str = Field(alias="promptVersion")
     model: str | None
+    rag_engine: RagEngine = Field("custom", alias="ragEngine")
 
     @classmethod
     def abstention(
@@ -144,6 +148,7 @@ class AnswerResponse(BaseModel):
         trace_id: UUID,
         latency_ms: int,
         prompt_version: str,
+        rag_engine: RagEngine = "custom",
     ) -> AnswerResponse:
         return cls(
             answer=None,
@@ -153,6 +158,7 @@ class AnswerResponse(BaseModel):
             latencyMs=latency_ms,
             promptVersion=prompt_version,
             model=None,
+            ragEngine=rag_engine,
         )
 
     @classmethod
@@ -164,6 +170,7 @@ class AnswerResponse(BaseModel):
         latency_ms: int,
         prompt_version: str,
         model: str,
+        rag_engine: RagEngine = "custom",
     ) -> AnswerResponse:
         return cls(
             answer=answer,
@@ -173,4 +180,5 @@ class AnswerResponse(BaseModel):
             latencyMs=latency_ms,
             promptVersion=prompt_version,
             model=model,
+            ragEngine=rag_engine,
         )
