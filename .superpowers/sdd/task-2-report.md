@@ -22,3 +22,26 @@ Self-review
 Verification
 
 - `pytest rag-service/tests/unit/test_framework_generation.py -v`
+
+Important finding follow-up
+
+- Root cause confirmed: `FrameworkGenerationService` only normalized missing declared citations. Unlike the custom engine, it never validated the normalized answer's visible `[Sx]` markers against the retrieved-source set and the structured `citation_ids`.
+- Kept the fix minimal inside `rag-service/app/framework_generation.py`:
+  - added the same visible-citation extraction regex used by the custom engine,
+  - reject answers when normalized text has no visible citations,
+  - reject answers when normalized text cites unknown sources,
+  - reject answers when visible citations are not aligned with structured `citation_ids` after normalization.
+- Expanded `rag-service/tests/unit/test_framework_generation.py` with focused regressions proving the adapter now abstains when:
+  - the answer text cites an unknown source like `[S9]`,
+  - the visible citations in the answer text do not match the structured `citation_ids`.
+
+Verification (follow-up)
+
+- Red: `pytest rag-service/tests/unit/test_framework_generation.py -v`
+  - failed as expected before the code change:
+    - `test_framework_generation_abstains_when_text_cites_unknown_source`
+    - `test_framework_generation_abstains_when_visible_citations_do_not_match_structured_ids`
+- Green: `pytest rag-service/tests/unit/test_framework_generation.py -v`
+  - passed: `3 passed`
+- Covering check: `pytest rag-service/tests/unit/test_generation.py -v`
+  - current worktree environment still fails at collection with `ModuleNotFoundError: No module named 'groq'` when importing `app.generation`; this is unchanged by the adapter fix.

@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from app.schemas import GenerationResult, HistoryMessage, SearchHit
+
+_TEXTUAL_CITATION = re.compile(r"\[(S\d+)\]")
 
 
 class FrameworkGenerationService:
@@ -47,6 +50,12 @@ class FrameworkGenerationService:
             return GenerationResult(None, [])
 
         normalized_answer = _normalize_answer_citations(answer, valid_ids)
+        textual_ids = set(_TEXTUAL_CITATION.findall(normalized_answer))
+        if not textual_ids or any(source_id not in source_map for source_id in textual_ids):
+            return GenerationResult(None, [])
+        valid_ids = [source_id for source_id in valid_ids if source_id in textual_ids]
+        if not textual_ids.issubset(valid_ids):
+            return GenerationResult(None, [])
         return GenerationResult(
             normalized_answer,
             [(source_id, source_map[source_id]) for source_id in valid_ids],
