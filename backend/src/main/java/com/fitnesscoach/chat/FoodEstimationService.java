@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class FoodEstimationService {
 
-  private final GroqClient groqClient;
+  private final AiCompletionClient completionClient;
   private final ObjectMapper objectMapper;
 
   public FoodEstimate estimate(String userText, String contextPrompt) {
@@ -27,7 +27,7 @@ public class FoodEstimationService {
             + userText;
 
     String raw =
-        groqClient.complete(
+        completionClient.complete(
             List.of(
                 Map.of(
                     "role",

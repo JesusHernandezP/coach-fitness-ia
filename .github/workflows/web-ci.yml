@@ -10,7 +10,7 @@ on:
 
 jobs:
   lint-test-build:
-    name: Lint, Test & Build
+    name: Test, Format & Build
     runs-on: ubuntu-latest
 
     steps:
@@ -26,6 +26,14 @@ jobs:
       - name: Install dependencies
         working-directory: web
         run: npm ci
+
+      - name: Unit tests
+        working-directory: web
+        run: npm run test:ci
+
+      - name: Format check
+        working-directory: web
+        run: npm run format:check
 
       - name: Build production
         working-directory: web

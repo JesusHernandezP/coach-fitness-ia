@@ -6,7 +6,9 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test",
+    "test:ci": "ng test --watch=false",
+    "format:check": "prettier --check src/app/core/features src/app/features/documents src/app/features/chat src/app/layout/shell.component.ts src/app/app.config.ts src/app/app.routes.ts src/app/app.spec.ts src/environments"
   },
   "private": true,
   "packageManager": "npm@11.11.1",

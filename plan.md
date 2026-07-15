@@ -333,6 +333,20 @@ Orden recomendado: T-01 → T-07 (backend operativo) antes de T-08+. T-13+ (Andr
 - `CHANGELOG.md` actualizado en cada release (formato Keep a Changelog).
 - GitHub Release creado automaticamente por workflow al pushear tag, adjuntando AAB y notas.
 
+### Iteracion posterior aprobada
+
+#### T-34 — Vertical hibrido RAG documental (Angular + Spring + Python)
+- **Especificacion:** `docs/superpowers/specs/2026-07-13-hybrid-rag-vertical-design.md`.
+- **Plan coordinador:** `docs/superpowers/plans/2026-07-13-hybrid-rag-execution-index.md`.
+- **Planes por carril:** Python RAG, integracion Spring y experiencia Angular en `docs/superpowers/plans/`.
+- Angular permite subir un PDF privado y consultar su estado; Android queda fuera.
+- Spring conserva JWT, dominio, conversaciones, HITL y fallback; Python permanece interno.
+- Python realiza PDF/OCR, chunking por pagina, embeddings E5 de 384 dimensiones, busqueda hibrida RRF y respuesta Groq con citas validadas.
+- El esquema `rag` pertenece a Alembic; Flyway V7 solo agrega `chat_messages.rag_metadata JSONB`.
+- Produccion conserva `RAG_ENABLED=false` y `ragEnabled=false`; no se modifica `docker-compose.prod.yml` ni infraestructura cloud.
+- **Verificar:** upload real -> pregunta grounded -> cita con pagina -> recarga persistente -> abstencion/fallback -> aislamiento entre dos usuarios -> confirmacion humana de comida.
+- **Gate:** suites Python/Spring/Angular, build Angular productivo, Compose local, evaluacion smoke, ADR y guion de defensa en verde.
+
 ---
 
 ## Archivos criticos

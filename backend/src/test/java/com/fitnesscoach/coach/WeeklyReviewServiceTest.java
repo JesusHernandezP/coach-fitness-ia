@@ -7,7 +7,7 @@ import static org.mockito.Mockito.when;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fitnesscoach.activity.ActivityLog;
 import com.fitnesscoach.activity.ActivityLogRepository;
-import com.fitnesscoach.chat.GroqClient;
+import com.fitnesscoach.chat.AiCompletionClient;
 import com.fitnesscoach.dashboard.DashboardService;
 import com.fitnesscoach.dashboard.WeeklyKpisSnapshot;
 import com.fitnesscoach.nutrition.FoodLog;
@@ -44,7 +44,7 @@ class WeeklyReviewServiceTest {
   @Mock ActivityLogRepository activityLogRepository;
   @Mock WeightLogRepository weightLogRepository;
   @Mock DashboardService dashboardService;
-  @Mock GroqClient groqClient;
+  @Mock AiCompletionClient completionClient;
 
   private WeeklyReviewService weeklyReviewService;
 
@@ -58,7 +58,7 @@ class WeeklyReviewServiceTest {
             activityLogRepository,
             weightLogRepository,
             dashboardService,
-            groqClient,
+            completionClient,
             new ObjectMapper());
   }
 
@@ -81,7 +81,7 @@ class WeeklyReviewServiceTest {
         .thenReturn(List.of(weightLog(81.2)));
     when(dashboardService.weeklyKpis(1L))
         .thenReturn(new WeeklyKpisSnapshot(5, 2100, 145, 8200, 2300, -0.4, 71.0, 4));
-    when(groqClient.complete(any()))
+    when(completionClient.complete(any()))
         .thenReturn(
             """
             {
@@ -115,7 +115,7 @@ class WeeklyReviewServiceTest {
         .thenReturn(List.of());
     when(dashboardService.weeklyKpis(1L))
         .thenReturn(new WeeklyKpisSnapshot(0, 0, 0, 0, 0, null, null, 0));
-    when(groqClient.complete(any())).thenReturn("sin json");
+    when(completionClient.complete(any())).thenReturn("sin json");
 
     WeeklyReviewResponse response = weeklyReviewService.generate(1L);
 

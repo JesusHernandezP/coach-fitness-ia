@@ -33,6 +33,9 @@ services:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
       APP_CORS_ALLOWED_ORIGINS: ${APP_CORS_ALLOWED_ORIGINS:-http://localhost:4200}
       APP_DOCS_ENABLED: ${APP_DOCS_ENABLED:-true}
+      RAG_ENABLED: ${RAG_ENABLED:-true}
+      RAG_SERVICE_URL: ${RAG_SERVICE_URL:-http://rag-service:8000}
+      RAG_INTERNAL_TOKEN: ${RAG_INTERNAL_TOKEN:-}
     ports:
       - "8080:8080"
     healthcheck:
@@ -51,6 +54,56 @@ services:
         condition: service_healthy
     ports:
       - "4200:80"
+
+  rag-migrate:
+    profiles: ["rag"]
+    build:
+      context: ./rag-service
+      target: runtime
+    command: ["uv", "run", "alembic", "upgrade", "head"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      RAG_DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-changeme}@postgres:5432/${POSTGRES_DB:-fitnesscoach}
+
+  rag-service:
+    profiles: ["rag"]
+    build:
+      context: ./rag-service
+      target: runtime
+    depends_on:
+      rag-migrate:
+        condition: service_completed_successfully
+    environment:
+      RAG_DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-changeme}@postgres:5432/${POSTGRES_DB:-fitnesscoach}
+      RAG_INTERNAL_TOKEN: ${RAG_INTERNAL_TOKEN:?RAG_INTERNAL_TOKEN is required}
+      GROQ_API_KEY: ${GROQ_API_KEY}
+      RAG_MODEL_LOCAL_FILES_ONLY: "true"
+      RAG_MIN_VECTOR_SIMILARITY: ${RAG_MIN_VECTOR_SIMILARITY:-0.78}
+      RAG_GROQ_TIMEOUT_SECONDS: ${RAG_GROQ_TIMEOUT_SECONDS:-15}
+      RAG_FRAMEWORK_ENABLED: ${RAG_FRAMEWORK_ENABLED:-true}
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/readyz')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  rag-test:
+    profiles: ["test"]
+    build:
+      context: ./rag-service
+      target: test
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      RAG_DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-changeme}@postgres:5432/${POSTGRES_DB:-fitnesscoach}
+      RAG_INTERNAL_TOKEN: test-internal-token-32-characters
+      GROQ_API_KEY: test-not-called
+      RAG_MODEL_LOCAL_FILES_ONLY: "true"
 
 volumes:
   postgres_data:

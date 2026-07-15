@@ -1,6 +1,8 @@
 package com.fitnesscoach.exception;
 
 import com.fitnesscoach.chat.RateLimitException;
+import com.fitnesscoach.knowledge.KnowledgeException;
+import com.fitnesscoach.knowledge.RagUnavailableException;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
@@ -14,6 +16,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -51,6 +54,29 @@ public class GlobalExceptionHandler {
   public ResponseEntity<ErrorResponse> handleRateLimit(
       RateLimitException ex, HttpServletRequest req) {
     return build(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage(), req.getRequestURI());
+  }
+
+  @ExceptionHandler(KnowledgeException.class)
+  public ResponseEntity<ErrorResponse> handleKnowledge(
+      KnowledgeException ex, HttpServletRequest req) {
+    log.warn("Knowledge request failed: code={}", ex.code());
+    return build(ex.status(), ex.getMessage(), req.getRequestURI());
+  }
+
+  @ExceptionHandler(RagUnavailableException.class)
+  public ResponseEntity<ErrorResponse> handleRagUnavailable(
+      RagUnavailableException ex, HttpServletRequest req) {
+    log.warn("Document grounding unavailable: code={}", ex.code());
+    return build(
+        HttpStatus.SERVICE_UNAVAILABLE,
+        "La consulta documental no esta disponible temporalmente",
+        req.getRequestURI());
+  }
+
+  @ExceptionHandler(MaxUploadSizeExceededException.class)
+  public ResponseEntity<ErrorResponse> handleUploadLimit(
+      MaxUploadSizeExceededException ex, HttpServletRequest req) {
+    return build(HttpStatus.PAYLOAD_TOO_LARGE, "El PDF supera 15 MB", req.getRequestURI());
   }
 
   @ExceptionHandler(Exception.class)

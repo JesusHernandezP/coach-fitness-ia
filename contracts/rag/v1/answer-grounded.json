@@ -1,0 +1,22 @@
+{
+  "answer": "La guía recomienda repartir la proteína durante el día [S1].",
+  "groundingStatus": "GROUNDED",
+  "citations": [
+    {
+      "documentId": "5d7a9fa4-bef7-4f7e-a88c-c5209862c942",
+      "fileName": "guia-nutricional.pdf",
+      "page": 12,
+      "chunkId": 81,
+      "sourceId": "S1",
+      "snippet": "Distribuya la ingesta de proteína entre las comidas principales.",
+      "score": 0.031
+    }
+  ],
+  "traceId": "1a42f2ca-1ea4-4b35-a78f-75927880c78c",
+  "latencyMs": 842,
+  "promptVersion": "rag-answer-v1",
+  "model": "llama-3.3-70b-versatile",
+  "ragEngine": "custom",
+  "retrievalMode": "hybrid",
+  "retrievedChunkCount": 3
+}
