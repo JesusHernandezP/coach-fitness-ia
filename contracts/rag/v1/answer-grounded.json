@@ -15,5 +15,8 @@
   "traceId": "1a42f2ca-1ea4-4b35-a78f-75927880c78c",
   "latencyMs": 842,
   "promptVersion": "rag-answer-v1",
-  "model": "llama-3.3-70b-versatile"
+  "model": "llama-3.3-70b-versatile",
+  "ragEngine": "custom",
+  "retrievalMode": "hybrid",
+  "retrievedChunkCount": 3
 }

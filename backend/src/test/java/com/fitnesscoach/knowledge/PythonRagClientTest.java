@@ -90,6 +90,9 @@ class PythonRagClientTest {
             });
     assertThat(response.traceId())
         .isEqualTo(UUID.fromString("1a42f2ca-1ea4-4b35-a78f-75927880c78c"));
+    assertThat(response.ragEngine()).isEqualTo("custom");
+    assertThat(response.retrievalMode()).isEqualTo("hybrid");
+    assertThat(response.retrievedChunkCount()).isEqualTo(3);
     answerServer.verify();
   }
 
@@ -104,6 +107,23 @@ class PythonRagClientTest {
 
     assertThat(response.isAbstention()).isTrue();
     assertThat(response.citations()).isEmpty();
+    answerServer.verify();
+  }
+
+  @Test
+  void forwardsFrameworkEngineToPythonRagService() throws Exception {
+    answerServer
+        .expect(requestTo("http://rag-service:8000/internal/v1/answers"))
+        .andExpect(
+            request -> {
+              JsonNode json =
+                  objectMapper.readTree(((MockClientHttpRequest) request).getBodyAsString());
+              assertThat(json.get("ragEngine").asText()).isEqualTo("framework");
+            })
+        .andRespond(withSuccess(fixture("answer-no-evidence.json"), MediaType.APPLICATION_JSON));
+
+    client.answer(7L, new RagAnswerRequest("question", "context", List.of(), 5, "framework"));
+
     answerServer.verify();
   }
 

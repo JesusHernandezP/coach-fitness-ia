@@ -146,7 +146,8 @@ public class PythonRagClient {
         truncate(request.question(), properties.messageMaxChars()),
         truncate(request.userContext(), properties.contextMaxChars()),
         boundedHistory,
-        properties.topK());
+        properties.topK(),
+        request.ragEngine());
   }
 
   private ByteArrayResource multipartResource(MultipartFile file) {

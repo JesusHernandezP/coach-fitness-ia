@@ -90,6 +90,19 @@ class ChatServiceTest {
   }
 
   @Test
+  void sendMessagePropagatesSelectedRagEngine() {
+    ChatConversation conversation = arrangeSuccessfulSend(List.of());
+    when(aiCoachService.answer(
+            eq(1L), eq(conversation), eq("proteína"), any(), eq(false), eq("framework")))
+        .thenReturn(AiCoachReply.plain("Respuesta"));
+
+    chatService.sendMessage(1L, 1L, new ChatRequest("proteína", "framework"));
+
+    verify(aiCoachService)
+        .answer(eq(1L), eq(conversation), eq("proteína"), any(), eq(false), eq("framework"));
+  }
+
+  @Test
   void sendMessagePersistsAndReturnsGroundedMetadata() {
     ChatConversation conversation = arrangeSuccessfulSend(List.of());
     RagAnswerResponse grounded = groundedResponse();

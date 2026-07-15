@@ -18,7 +18,10 @@ public record MessageResponse(
     UUID traceId,
     Long latencyMs,
     String promptVersion,
-    String model) {
+    String model,
+    String ragEngine,
+    String retrievalMode,
+    Integer retrievedChunkCount) {
 
   public MessageResponse {
     citations = citations == null ? List.of() : List.copyOf(citations);
@@ -36,6 +39,9 @@ public record MessageResponse(
         metadata.traceId(),
         metadata.latencyMs(),
         metadata.promptVersion(),
-        metadata.model());
+        metadata.model(),
+        metadata.ragEngine(),
+        metadata.retrievalMode(),
+        metadata.retrievedChunkCount());
   }
 }

@@ -43,6 +43,16 @@ public class AiCoachService {
       String userText,
       List<Map<String, String>> history,
       boolean hasPendingAction) {
+    return answer(userId, conversation, userText, history, hasPendingAction, null);
+  }
+
+  public AiCoachReply answer(
+      Long userId,
+      ChatConversation conversation,
+      String userText,
+      List<Map<String, String>> history,
+      boolean hasPendingAction,
+      String ragEngine) {
     aiMemoryService.rememberIfUseful(userId, userText);
     AiContextSnapshot context = aiContextService.build(userId, userText);
     String normalized = normalize(userText);
@@ -109,7 +119,8 @@ public class AiCoachService {
     }
     try {
       RagAnswerResponse rag =
-          pythonRagClient.answer(userId, ragRequest(userText, context.prompt(), history));
+          pythonRagClient.answer(
+              userId, ragRequest(userText, context.prompt(), history, ragEngine));
       if (rag.isGrounded()) {
         return AiCoachReply.grounded(rag.answer(), rag);
       }
@@ -170,7 +181,7 @@ public class AiCoachService {
   }
 
   private RagAnswerRequest ragRequest(
-      String userText, String contextPrompt, List<Map<String, String>> history) {
+      String userText, String contextPrompt, List<Map<String, String>> history, String ragEngine) {
     List<RagHistoryMessage> validHistory =
         (history == null ? List.<Map<String, String>>of() : history)
             .stream()
@@ -190,7 +201,8 @@ public class AiCoachService {
         truncate(userText, ragProperties.messageMaxChars()),
         truncate(contextPrompt, ragProperties.contextMaxChars()),
         validHistory.subList(fromIndex, validHistory.size()),
-        ragProperties.topK());
+        ragProperties.topK(),
+        ragEngine);
   }
 
   private String truncate(String value, int maxChars) {

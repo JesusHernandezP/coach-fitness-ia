@@ -26,7 +26,10 @@ public record AiCoachReply(String content, RagMetadata metadata) {
             response.traceId(),
             response.latencyMs(),
             response.promptVersion(),
-            response.model()));
+            response.model(),
+            response.ragEngine(),
+            response.retrievalMode(),
+            response.retrievedChunkCount()));
   }
 
   public static AiCoachReply generalFallback(String content) {
@@ -44,6 +47,9 @@ public record AiCoachReply(String content, RagMetadata metadata) {
             attempt.traceId(),
             attempt.latencyMs(),
             attempt.promptVersion(),
-            null));
+            null,
+            attempt.ragEngine(),
+            attempt.retrievalMode(),
+            attempt.retrievedChunkCount()));
   }
 }

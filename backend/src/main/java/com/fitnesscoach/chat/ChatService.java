@@ -60,13 +60,12 @@ public class ChatService {
                 userId, conversationId, PendingAiActionStatus.pending, Instant.now())
             > 0;
 
+    List<Map<String, String>> history = buildHistory(conversationId, userMsg);
     AiCoachReply reply =
-        aiCoachService.answer(
-            userId,
-            conversation,
-            req.content(),
-            buildHistory(conversationId, userMsg),
-            hasPendingAction);
+        req.ragEngine() == null
+            ? aiCoachService.answer(userId, conversation, req.content(), history, hasPendingAction)
+            : aiCoachService.answer(
+                userId, conversation, req.content(), history, hasPendingAction, req.ragEngine());
 
     ChatMessage assistantMsg =
         messageRepo.save(

@@ -31,6 +31,8 @@ class FrameworkAnswerService:
                 latency_ms=_elapsed_ms(started),
                 prompt_version=self.prompt_version,
                 rag_engine="framework",
+                retrieval_mode="llamaindex",
+                retrieved_chunk_count=len(retrieval.hits),
             )
 
         generated = self.generator.generate(
@@ -46,6 +48,8 @@ class FrameworkAnswerService:
                 latency_ms=_elapsed_ms(started),
                 prompt_version=self.prompt_version,
                 rag_engine="framework",
+                retrieval_mode="llamaindex",
+                retrieved_chunk_count=len(retrieval.hits),
             )
 
         citations = [
@@ -64,6 +68,8 @@ class FrameworkAnswerService:
             prompt_version=self.prompt_version,
             model=self.settings.groq_model,
             rag_engine="framework",
+            retrieval_mode="llamaindex",
+            retrieved_chunk_count=len(retrieval.hits),
         )
 
 

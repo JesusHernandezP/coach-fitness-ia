@@ -229,6 +229,8 @@ class AnswerService:
                 request_id,
                 elapsed_ms(started),
                 self.prompt_version,
+                retrieval_mode="hybrid",
+                retrieved_chunk_count=len(retrieval.hits),
             )
 
         generated = self.generator.generate(
@@ -243,6 +245,8 @@ class AnswerService:
                 request_id,
                 elapsed_ms(started),
                 self.prompt_version,
+                retrieval_mode="hybrid",
+                retrieved_chunk_count=len(retrieval.hits),
             )
         citations = [
             CitationResponse.from_hit(
@@ -259,4 +263,6 @@ class AnswerService:
             elapsed_ms(started),
             self.prompt_version,
             self.settings.groq_model,
+            retrieval_mode="hybrid",
+            retrieved_chunk_count=len(retrieval.hits),
         )

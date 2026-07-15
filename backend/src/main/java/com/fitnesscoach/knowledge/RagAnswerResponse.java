@@ -12,7 +12,31 @@ public record RagAnswerResponse(
     UUID traceId,
     Long latencyMs,
     String promptVersion,
-    String model) {
+    String model,
+    String ragEngine,
+    String retrievalMode,
+    Integer retrievedChunkCount) {
+
+  public RagAnswerResponse(
+      String answer,
+      GroundingStatus groundingStatus,
+      List<CitationResponse> citations,
+      UUID traceId,
+      Long latencyMs,
+      String promptVersion,
+      String model) {
+    this(
+        answer,
+        groundingStatus,
+        citations,
+        traceId,
+        latencyMs,
+        promptVersion,
+        model,
+        null,
+        null,
+        null);
+  }
 
   public RagAnswerResponse {
     citations = citations == null ? List.of() : List.copyOf(citations);

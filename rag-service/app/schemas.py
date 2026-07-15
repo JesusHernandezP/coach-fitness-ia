@@ -140,6 +140,8 @@ class AnswerResponse(BaseModel):
     prompt_version: str = Field(alias="promptVersion")
     model: str | None
     rag_engine: RagEngine = Field("custom", alias="ragEngine")
+    retrieval_mode: str | None = Field(None, alias="retrievalMode")
+    retrieved_chunk_count: int = Field(0, alias="retrievedChunkCount", ge=0)
 
     @classmethod
     def abstention(
@@ -149,6 +151,8 @@ class AnswerResponse(BaseModel):
         latency_ms: int,
         prompt_version: str,
         rag_engine: RagEngine = "custom",
+        retrieval_mode: str | None = None,
+        retrieved_chunk_count: int = 0,
     ) -> AnswerResponse:
         return cls(
             answer=None,
@@ -159,6 +163,8 @@ class AnswerResponse(BaseModel):
             promptVersion=prompt_version,
             model=None,
             ragEngine=rag_engine,
+            retrievalMode=retrieval_mode,
+            retrievedChunkCount=retrieved_chunk_count,
         )
 
     @classmethod
@@ -171,6 +177,8 @@ class AnswerResponse(BaseModel):
         prompt_version: str,
         model: str,
         rag_engine: RagEngine = "custom",
+        retrieval_mode: str | None = None,
+        retrieved_chunk_count: int = 0,
     ) -> AnswerResponse:
         return cls(
             answer=answer,
@@ -181,4 +189,6 @@ class AnswerResponse(BaseModel):
             promptVersion=prompt_version,
             model=model,
             ragEngine=rag_engine,
+            retrievalMode=retrieval_mode,
+            retrievedChunkCount=retrieved_chunk_count,
         )
