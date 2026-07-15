@@ -2,15 +2,9 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from app.schemas import ChunkDraft
+from llama_index.core.schema import TextNode
 
-try:
-    from llama_index.core.schema import TextNode
-except ImportError:  # pragma: no cover - fallback for environments without llama-index
-    class TextNode:  # type: ignore[override]
-        def __init__(self, text: str, metadata: dict[str, object]) -> None:
-            self.text = text
-            self.metadata = metadata
+from app.schemas import ChunkDraft
 
 
 def build_framework_documents(

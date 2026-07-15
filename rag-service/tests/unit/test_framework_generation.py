@@ -1,7 +1,9 @@
 from uuid import UUID
 
-from app.framework_generation import FrameworkGenerationService
-from app.schemas import SearchHit
+from langchain_core.runnables import Runnable
+
+from app.framework_generation import FrameworkGenerationService, build_framework_chain
+from app.schemas import GenerationResult, SearchHit
 
 
 class ChainStub:
@@ -69,3 +71,15 @@ def test_framework_generation_abstains_when_visible_citations_do_not_match_struc
 
     assert result.answer is None
     assert result.sources == []
+
+
+def test_framework_runtime_chain_is_a_real_langchain_runnable():
+    class GenerationStub:
+        def generate(self, question, hits, user_context="", history=None):
+            return GenerationResult("Respuesta [S1]", [("S1", hits[0])])
+
+    chain = build_framework_chain(GenerationStub())
+
+    assert isinstance(chain, Runnable)
+    result = FrameworkGenerationService(chain).generate("proteína", [source()])
+    assert result.answer == "Respuesta [S1]"

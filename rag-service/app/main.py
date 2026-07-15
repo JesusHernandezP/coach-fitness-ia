@@ -14,7 +14,7 @@ from app.errors import (
     rag_http_error_handler,
     request_validation_error_handler,
 )
-from app.framework_generation import FrameworkGenerationService
+from app.framework_generation import FrameworkGenerationService, build_framework_chain
 from app.framework_retrieval import FrameworkRetrievalService
 from app.framework_service import FrameworkAnswerService
 from app.generation import GenerationService, GroqGenerationProvider
@@ -25,43 +25,6 @@ from app.services import AnswerService, DocumentService
 
 
 def runtime_lifespan(settings: Settings):
-    class _FrameworkChainAdapter:
-        def __init__(self, generation_service: GenerationService) -> None:
-            self.generation_service = generation_service
-
-        def invoke(self, payload):
-            from app.schemas import HistoryMessage
-
-            hits = []
-            for source in payload.get("sources", []):
-                from uuid import UUID
-                from app.schemas import SearchHit
-
-                hits.append(
-                    SearchHit(
-                        chunk_id=source["chunk_id"],
-                        document_id=UUID(str(source["document_id"])),
-                        file_name=source["file_name"],
-                        page=source["page"],
-                        content=source["content"],
-                        rrf_score=source.get("score", 0.0),
-                    )
-                )
-            history = [
-                message
-                if isinstance(message, HistoryMessage)
-                else HistoryMessage.model_validate(message)
-                for message in payload.get("history", [])
-            ]
-            result = self.generation_service.generate(
-                question=payload["question"],
-                hits=hits,
-                user_context=payload.get("user_context", ""),
-                history=history,
-            )
-            citation_ids = [source_id for source_id, _ in result.sources]
-            return {"answer": result.answer, "citation_ids": citation_ids}
-
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         database = Database(settings.database_url)
@@ -88,7 +51,7 @@ def runtime_lifespan(settings: Settings):
             application.state.generation_service = GenerationService(
                 GroqGenerationProvider(settings)
             )
-            framework_chain = _FrameworkChainAdapter(application.state.generation_service)
+            framework_chain = build_framework_chain(application.state.generation_service)
             application.state.framework_retrieval_service = FrameworkRetrievalService(
                 application.state.retrieval_service
             )

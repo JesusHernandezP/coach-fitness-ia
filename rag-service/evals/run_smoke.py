@@ -9,8 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 from uuid import UUID, uuid4
 
-from starlette.datastructures import Headers
-from starlette.datastructures import UploadFile
+from starlette.datastructures import Headers, UploadFile
 
 from app.config import Settings
 
@@ -171,13 +170,12 @@ def build_local_client(
 ) -> tuple[LocalEvaluationClient, Database]:
     from app.db import Database
     from app.embeddings import EmbeddingService
-    from app.generation import GenerationService, GroqGenerationProvider
-    from app.framework_generation import FrameworkGenerationService
+    from app.framework_generation import FrameworkGenerationService, build_framework_chain
     from app.framework_retrieval import FrameworkRetrievalService
     from app.framework_service import FrameworkAnswerService
+    from app.generation import GenerationService, GroqGenerationProvider
     from app.repository import RagRepository
     from app.retrieval import RetrievalService
-    from app.schemas import AnswerRequest
     from app.services import AnswerService, DocumentService
 
     database = Database(settings.database_url)
@@ -211,37 +209,11 @@ def build_local_client(
         if mode == "live":
             generation = GenerationService(GroqGenerationProvider(settings))
 
-            class FrameworkChainAdapter:
-                def invoke(self, payload):
-                    hits = [
-                        SearchHit(
-                            chunk_id=source["chunk_id"],
-                            document_id=UUID(source["document_id"]),
-                            file_name=source["file_name"],
-                            page=source["page"],
-                            content=source["content"],
-                            rrf_score=source["score"],
-                        )
-                        for source in payload["sources"]
-                    ]
-                    result = generation.generate(
-                        payload["question"],
-                        hits,
-                        payload["user_context"],
-                        payload["history"],
-                    )
-                    return {
-                        "answer": result.answer,
-                        "citation_ids": [source_id for source_id, _ in result.sources],
-                    }
-
-            from app.schemas import SearchHit
-
             framework_retrieval = FrameworkRetrievalService(retrieval)
             framework_service = FrameworkAnswerService(
                 settings,
                 framework_retrieval,
-                FrameworkGenerationService(FrameworkChainAdapter()),
+                FrameworkGenerationService(build_framework_chain(generation)),
             )
             answer_service = AnswerService(
                 settings,

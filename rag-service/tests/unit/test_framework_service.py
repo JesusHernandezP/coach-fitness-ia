@@ -1,13 +1,6 @@
-import sys
-from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
-
-sys.modules.setdefault("pytesseract", SimpleNamespace(image_to_string=lambda *args, **kwargs: ""))
-sys.modules.setdefault("numpy", SimpleNamespace(asarray=lambda data, dtype=None: data, float32="float32"))
-sys.modules.setdefault("psycopg.rows", SimpleNamespace(dict_row=object()))
-sys.modules.setdefault("psycopg_pool", SimpleNamespace(ConnectionPool=object))
 
 from app.framework_service import FrameworkAnswerService
 from app.schemas import AnswerRequest, AnswerResponse
@@ -71,9 +64,7 @@ def test_answer_service_rejects_framework_engine_when_disabled(
     framework_answer_service,
 ):
     service = AnswerService(
-        settings=custom_answer_service.settings.model_copy(
-            update={"framework_enabled": False}
-        ),
+        settings=custom_answer_service.settings.model_copy(update={"framework_enabled": False}),
         retrieval=custom_answer_service.retrieval,
         generator=custom_answer_service.generator,
         framework_service=framework_answer_service,

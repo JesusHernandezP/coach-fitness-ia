@@ -7,6 +7,8 @@ Servicio Python aislado para el recorrido documental de IA del proyecto. Ingiere
 - Ingesta documental privada por usuario
 - OCR fallback para PDFs escaneados
 - Chunking + embeddings + búsqueda híbrida
+- `custom`: retrieval híbrido y generación grounded implementados en el proyecto
+- `framework`: contrato `BaseRetriever`/`TextNode` de LlamaIndex sobre PostgreSQL y cadena `Runnable` de LangChain
 - Respuesta grounded con citas persistibles
 - Evaluación reproducible con golden set
 - Observabilidad sin fuga de contenido sensible
@@ -74,3 +76,15 @@ uv run python -m evals.run_smoke --mode live --engine framework
 ```
 
 Usa `custom` cuando quieras máxima trazabilidad del pipeline propio y `framework` para demostrar la integración equivalente con LlamaIndex y LangChain. Si `ragEngine` se omite en `/internal/v1/answers`, se conserva `custom` por compatibilidad.
+
+## Demo AI Lab
+
+Con el stack local levantado, abre `http://localhost:4200/ai-lab`. La ruta está disponible cuando RAG está habilitado y permite:
+
+1. cargar el mismo PDF usado por ambos motores;
+2. elegir `custom` o `framework`;
+3. ejecutar una pregunta sobre una conversación técnica;
+4. comparar motor, modo de retrieval, latencia, chunks recuperados y citas;
+5. inspeccionar score, página, documento y snippet de cada evidencia.
+
+La vista usa los endpoints públicos de conocimiento/chat. Spring propaga `ragEngine` al servicio Python y devuelve los metadatos técnicos sin cambiar el comportamiento del chat normal.

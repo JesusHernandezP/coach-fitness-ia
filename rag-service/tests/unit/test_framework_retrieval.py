@@ -1,7 +1,10 @@
 from uuid import UUID
 
+from llama_index.core.retrievers import BaseRetriever
+from llama_index.core.schema import TextNode
+
 from app.framework_ingest import build_framework_documents
-from app.framework_retrieval import FrameworkRetrievalService
+from app.framework_retrieval import FrameworkRetrievalService, PostgresLlamaIndexRetriever
 from app.schemas import ChunkDraft, RetrievalResult, SearchHit
 
 
@@ -77,3 +80,12 @@ def test_framework_ingest_preserves_real_chunk_identity_metadata():
     assert nodes[0].metadata["file_name"] == "guia.pdf"
     assert nodes[0].metadata["page"] == 2
     assert nodes[0].metadata["chunk_id"] == 1
+    assert isinstance(nodes[0], TextNode)
+
+
+def test_framework_runtime_retriever_uses_llamaindex_contract():
+    retriever = PostgresLlamaIndexRetriever(RetrieverStub(), user_id=7, top_k=5)
+
+    assert isinstance(retriever, BaseRetriever)
+    nodes = retriever.retrieve("carbohidratos")
+    assert nodes[0].node.metadata["chunk_id"] == 7
