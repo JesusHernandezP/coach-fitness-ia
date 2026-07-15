@@ -48,6 +48,8 @@ services:
     build:
       context: ./web
       dockerfile: Dockerfile
+      args:
+        BUILD_CONFIG: development
     container_name: fitnesscoach-web
     depends_on:
       backend:
@@ -60,7 +62,7 @@ services:
     build:
       context: ./rag-service
       target: runtime
-    command: ["uv", "run", "alembic", "upgrade", "head"]
+    command: ["uv", "run", "--no-sync", "alembic", "upgrade", "head"]
     depends_on:
       postgres:
         condition: service_healthy
