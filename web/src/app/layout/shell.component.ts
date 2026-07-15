@@ -21,6 +21,7 @@ import { RAG_ENABLED } from '../core/features/rag-feature.token';
           <a routerLink="/profile" routerLinkActive="active" class="nav-item">Perfil</a>
           @if (ragEnabled) {
             <a routerLink="/documents" routerLinkActive="active" class="nav-item">Fuentes</a>
+            <a routerLink="/ai-lab" routerLinkActive="active" class="nav-item">AI Lab</a>
           }
         </nav>
       </aside>
@@ -69,6 +70,13 @@ import { RAG_ENABLED } from '../core/features/rag-feature.token';
               class="drawer-item"
               (click)="closeMenu()"
               >Fuentes</a
+            >
+            <a
+              routerLink="/ai-lab"
+              routerLinkActive="active"
+              class="drawer-item"
+              (click)="closeMenu()"
+              >AI Lab</a
             >
           }
         </nav>

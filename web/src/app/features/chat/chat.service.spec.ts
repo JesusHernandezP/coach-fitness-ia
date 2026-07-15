@@ -70,4 +70,12 @@ describe('ChatService', () => {
       },
     ]);
   });
+
+  it('sends the selected rag engine when running an answer request', () => {
+    service.sendMessage(1, 'proteína', 'framework').subscribe();
+
+    const request = http.expectOne(`${environment.apiUrl}/chat/conversations/1/messages`);
+    expect(request.request.body.ragEngine).toBe('framework');
+    request.flush(GROUNDED_MESSAGE);
+  });
 });

@@ -30,6 +30,12 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/documents/documents.component').then((m) => m.DocumentsComponent),
       },
+      {
+        path: 'ai-lab',
+        canMatch: [ragFeatureGuard],
+        loadComponent: () =>
+          import('./features/ai-lab/ai-lab.component').then((m) => m.AiLabComponent),
+      },
     ],
   },
   {

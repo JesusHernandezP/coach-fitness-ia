@@ -8,6 +8,7 @@ export interface Conversation {
   createdAt: string;
 }
 export type GroundingStatus = 'GROUNDED' | 'GENERAL_FALLBACK';
+export type RagEngine = 'custom' | 'framework';
 
 export interface ChatCitation {
   documentId: string;
@@ -30,6 +31,9 @@ export interface ChatMessage {
   latencyMs?: number | null;
   promptVersion?: string | null;
   model?: string | null;
+  ragEngine?: RagEngine | null;
+  retrievalMode?: string | null;
+  retrievedChunkCount?: number | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -49,9 +53,10 @@ export class ChatService {
     return this.http.get<ChatMessage[]>(`${this.base}/conversations/${conversationId}/messages`);
   }
 
-  sendMessage(conversationId: number, content: string) {
+  sendMessage(conversationId: number, content: string, ragEngine?: RagEngine) {
     return this.http.post<ChatMessage>(`${this.base}/conversations/${conversationId}/messages`, {
       content,
+      ...(ragEngine ? { ragEngine } : {}),
     });
   }
 }
