@@ -214,7 +214,7 @@ class AnswerService:
         started: int,
     ) -> AnswerResponse:
         if resolve_rag_engine(request.rag_engine) == "framework":
-            if self.framework_service is None:
+            if not self.settings.framework_enabled or self.framework_service is None:
                 raise RagHttpError(
                     503,
                     "FRAMEWORK_ENGINE_UNAVAILABLE",

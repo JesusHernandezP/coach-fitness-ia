@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     groq_api_key: SecretStr = Field(alias="GROQ_API_KEY")
     groq_model: str = Field("llama-3.3-70b-versatile", alias="RAG_GROQ_MODEL")
     groq_timeout_seconds: float = Field(15.0, alias="RAG_GROQ_TIMEOUT_SECONDS", gt=0)
+    framework_enabled: bool = Field(True, alias="RAG_FRAMEWORK_ENABLED")
     embedding_model: str = Field("intfloat/multilingual-e5-small", alias="RAG_EMBEDDING_MODEL")
     embedding_revision: str = Field(
         "614241f622f53c4eeff9890bdc4f31cfecc418b3",

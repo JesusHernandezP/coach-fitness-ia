@@ -66,6 +66,27 @@ def test_answer_service_routes_framework_requests_to_framework_engine(
     assert response.rag_engine == "framework"
 
 
+def test_answer_service_rejects_framework_engine_when_disabled(
+    custom_answer_service,
+    framework_answer_service,
+):
+    service = AnswerService(
+        settings=custom_answer_service.settings.model_copy(
+            update={"framework_enabled": False}
+        ),
+        retrieval=custom_answer_service.retrieval,
+        generator=custom_answer_service.generator,
+        framework_service=framework_answer_service,
+    )
+
+    with pytest.raises(Exception, match="Motor framework no disponible"):
+        service.answer(
+            7,
+            UUID("1a42f2ca-1ea4-4b35-a78f-75927880c78c"),
+            AnswerRequest(question="proteína", ragEngine="framework"),
+        )
+
+
 def test_framework_answer_service_maps_grounded_framework_result(settings):
     class RetrieverStub:
         def retrieve(self, user_id, query, top_k=5):
