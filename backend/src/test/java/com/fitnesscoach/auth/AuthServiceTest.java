@@ -7,6 +7,7 @@ import static org.mockito.Mockito.*;
 
 import com.fitnesscoach.exception.ConflictException;
 import com.fitnesscoach.security.JwtService;
+import com.fitnesscoach.user.Role;
 import com.fitnesscoach.user.User;
 import com.fitnesscoach.user.UserRepository;
 import org.junit.jupiter.api.Test;
@@ -38,7 +39,8 @@ class AuthServiceTest {
     AuthResponse response = authService.register(request);
 
     assertThat(response.token()).isEqualTo("jwt-token");
-    verify(userRepository).save(any(User.class));
+    verify(userRepository)
+        .save(argThat(user -> user.getRole() == Role.USER && user.getEmail().equals(request.email())));
   }
 
   @Test

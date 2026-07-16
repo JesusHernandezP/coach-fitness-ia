@@ -1,47 +1,38 @@
-Task 2 report
+# Task 2 Report
 
-- Implemented `rag-service/app/framework_generation.py` with a minimal `FrameworkGenerationService`.
-- The adapter labels hits as `S1..Sn`, invokes the injected `chain`, and returns `GenerationResult`.
-- Citation display normalization matches the current custom engine rule: if cited source ids are returned but not visibly present in the answer text, the service appends them as `[Sx]`.
-- Added framework dependencies to `rag-service/pyproject.toml`:
-  - `langchain==0.3.27`
-  - `llama-index==0.14.5`
-- Added focused unit coverage in `rag-service/tests/unit/test_framework_generation.py`.
+## changed files
 
-TDD notes
+- `backend/src/main/java/com/fitnesscoach/user/Role.java`
+- `backend/src/main/java/com/fitnesscoach/user/User.java`
+- `backend/src/main/java/com/fitnesscoach/auth/AuthService.java`
+- `backend/src/main/java/com/fitnesscoach/security/JwtService.java`
+- `backend/src/main/java/com/fitnesscoach/config/SecurityConfig.java`
+- `backend/src/main/resources/db/migration/V9__add_role_to_users.sql`
+- `backend/src/test/java/com/fitnesscoach/auth/AuthServiceTest.java`
+- `backend/src/test/java/com/fitnesscoach/security/AdminAuthorizationTest.java`
+- `backend/src/test/java/com/fitnesscoach/security/JwtServiceTest.java`
 
-- Red: `pytest rag-service/tests/unit/test_framework_generation.py -v` failed with `ModuleNotFoundError: No module named 'app.framework_generation'`.
-- Green: after implementation, the same command passed.
+## tests executed with exact commands/results
 
-Self-review
+- `.\mvnw.cmd "-Dtest=AuthServiceTest,JwtServiceTest,AdminAuthorizationTest" test`
+  - First attempt failed at test compile because `Role` did not exist yet.
+  - Second attempt failed because the first integration-test setup tried to connect to the real PostgreSQL datasource.
+  - Third attempt failed because Flyway migrations use PostgreSQL types unsupported by the temporary H2 setup.
+  - Final attempt passed after converting the authorization check to a MVC security slice.
+- Final result:
+  - `Tests run: 6, Failures: 0, Errors: 0, Skipped: 0`
+  - `BUILD SUCCESS`
 
-- Kept the task scoped to the requested files only.
-- Reused the custom engine's citation-normalization behavior semantically, but implemented it locally in the adapter because importing `app.generation` in this environment pulled in `groq` at module import time and broke the focused test before adapter code executed.
-- No broad refactors were introduced.
+## spec verdict
 
-Verification
+- Added persisted `USER` / `ADMIN` role model with default `USER`: yes
+- Preserved existing users through migration default: yes (`V9__add_role_to_users.sql`)
+- Included role in JWT claims: yes (`role`)
+- Mapped role to Spring Security authorities: yes (`ROLE_USER` / `ROLE_ADMIN`)
+- Protected `/api/v1/admin/**` with admin-only authorization: yes
+- Tested anonymous `401`, user `403`, admin `200`: yes
 
-- `pytest rag-service/tests/unit/test_framework_generation.py -v`
+## concerns
 
-Important finding follow-up
-
-- Root cause confirmed: `FrameworkGenerationService` only normalized missing declared citations. Unlike the custom engine, it never validated the normalized answer's visible `[Sx]` markers against the retrieved-source set and the structured `citation_ids`.
-- Kept the fix minimal inside `rag-service/app/framework_generation.py`:
-  - added the same visible-citation extraction regex used by the custom engine,
-  - reject answers when normalized text has no visible citations,
-  - reject answers when normalized text cites unknown sources,
-  - reject answers when visible citations are not aligned with structured `citation_ids` after normalization.
-- Expanded `rag-service/tests/unit/test_framework_generation.py` with focused regressions proving the adapter now abstains when:
-  - the answer text cites an unknown source like `[S9]`,
-  - the visible citations in the answer text do not match the structured `citation_ids`.
-
-Verification (follow-up)
-
-- Red: `pytest rag-service/tests/unit/test_framework_generation.py -v`
-  - failed as expected before the code change:
-    - `test_framework_generation_abstains_when_text_cites_unknown_source`
-    - `test_framework_generation_abstains_when_visible_citations_do_not_match_structured_ids`
-- Green: `pytest rag-service/tests/unit/test_framework_generation.py -v`
-  - passed: `3 passed`
-- Covering check: `pytest rag-service/tests/unit/test_generation.py -v`
-  - current worktree environment still fails at collection with `ModuleNotFoundError: No module named 'groq'` when importing `app.generation`; this is unchanged by the adapter fix.
+- I ran the focused backend security tests required by the task. I did not run separate web or RAG checks because this change is backend-only and the task contract explicitly asked for focused security coverage.
+- Maven still emits an existing warning about the missing explicit `jacoco-maven-plugin` version in `backend/pom.xml`; this change does not introduce that warning.

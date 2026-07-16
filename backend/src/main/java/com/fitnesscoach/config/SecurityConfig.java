@@ -53,6 +53,8 @@ public class SecurityConfig {
                         "/v3/api-docs/**",
                         "/error")
                     .permitAll()
+                    .requestMatchers("/api/v1/admin/**")
+                    .hasRole("ADMIN")
                     .anyRequest()
                     .authenticated())
         .exceptionHandling(
@@ -61,7 +63,12 @@ public class SecurityConfig {
                     (req, res, e) ->
                         res.sendError(
                             jakarta.servlet.http.HttpServletResponse.SC_UNAUTHORIZED,
-                            "No autenticado")))
+                            "No autenticado"))
+                    .accessDeniedHandler(
+                        (req, res, e) ->
+                            res.sendError(
+                                jakarta.servlet.http.HttpServletResponse.SC_FORBIDDEN,
+                                "No autorizado")))
         .authenticationProvider(authenticationProvider())
         .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
         .build();

@@ -2,6 +2,7 @@ package com.fitnesscoach.auth;
 
 import com.fitnesscoach.exception.ConflictException;
 import com.fitnesscoach.security.JwtService;
+import com.fitnesscoach.user.Role;
 import com.fitnesscoach.user.User;
 import com.fitnesscoach.user.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +28,7 @@ public class AuthService {
         User.builder()
             .email(request.email())
             .password(passwordEncoder.encode(request.password()))
+            .role(Role.USER)
             .build();
     userRepository.save(user);
     return new AuthResponse(jwtService.generateToken(user));
