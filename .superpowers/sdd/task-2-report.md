@@ -36,3 +36,16 @@
 
 - I ran the focused backend security tests required by the task. I did not run separate web or RAG checks because this change is backend-only and the task contract explicitly asked for focused security coverage.
 - Maven still emits an existing warning about the missing explicit `jacoco-maven-plugin` version in `backend/pom.xml`; this change does not introduce that warning.
+
+## follow-up fix notes for review findings
+
+- Replaced the prior mock-user MVC authorization test with a real Spring Boot security integration that persists `USER` and `ADMIN` records, issues real JWTs through `JwtService`, and exercises the request path through `JwtAuthFilter` → `UserDetailsServiceImpl` → `User#getAuthorities()`.
+- Updated the security exception handlers so forbidden admin access now returns the repository's homogeneous JSON error payload shape with `timestamp`, `status`, `error`, `message`, and `path`.
+
+## follow-up test evidence
+
+- RED: `.\mvnw.cmd "-Dtest=AdminAuthorizationTest" test`
+  - Failed as expected before the fix because the `403` response body was empty and did not satisfy `$.timestamp`.
+- GREEN: `.\mvnw.cmd "-Dtest=AdminAuthorizationTest" test`
+  - Final result: `Tests run: 3, Failures: 0, Errors: 0, Skipped: 0`
+  - Build result: `BUILD SUCCESS`
