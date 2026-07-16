@@ -24,7 +24,7 @@ public class KnowledgeDocument {
   @Column(name = "original_filename", nullable = false, length = 255)
   private String originalFilename;
 
-  @Column(nullable = false, length = 64)
+  @Column(nullable = false, length = 64, unique = true)
   private String sha256;
 
   @Column(nullable = false)

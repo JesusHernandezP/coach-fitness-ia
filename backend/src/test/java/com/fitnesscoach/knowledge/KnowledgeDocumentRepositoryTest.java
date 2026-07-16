@@ -1,6 +1,7 @@
 package com.fitnesscoach.knowledge;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fitnesscoach.user.User;
 import com.fitnesscoach.user.UserRepository;
@@ -8,6 +9,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.dao.DataIntegrityViolationException;
 
 @DataJpaTest(properties = {"spring.flyway.enabled=false", "spring.jpa.hibernate.ddl-auto=create-drop"})
 class KnowledgeDocumentRepositoryTest {
@@ -29,6 +31,25 @@ class KnowledgeDocumentRepositoryTest {
     repository.save(doc("one", KnowledgeDocumentStatus.UPLOADED, false, owner));
     assertThat(repository.existsBySha256("duplicate-hash")).isTrue();
     assertThat(repository.findBySha256("duplicate-hash")).isPresent();
+  }
+
+  @Test
+  void rejectsDuplicateSha256Values() {
+    User owner = owner();
+    repository.saveAndFlush(doc("one", KnowledgeDocumentStatus.UPLOADED, false, owner));
+
+    assertThatThrownBy(
+            () ->
+                repository.saveAndFlush(
+                    KnowledgeDocument.builder()
+                        .id(UUID.randomUUID())
+                        .originalFilename("two.pdf")
+                        .sha256("duplicate-hash")
+                        .status(KnowledgeDocumentStatus.UPLOADED)
+                        .active(false)
+                        .createdBy(owner)
+                        .build()))
+        .isInstanceOf(DataIntegrityViolationException.class);
   }
 
   @Test
