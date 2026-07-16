@@ -9,6 +9,7 @@ CREATE TABLE knowledge_documents (
     updated_at TIMESTAMPTZ NOT NULL,
     page_count INTEGER,
     ocr_page_count INTEGER,
+    ocr_used BOOLEAN NOT NULL DEFAULT FALSE,
     chunk_count INTEGER,
     error_code VARCHAR(100),
     error_message VARCHAR(1000),

@@ -1,28 +1,50 @@
 package com.fitnesscoach.knowledge;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fitnesscoach.user.User;
+import com.fitnesscoach.user.UserRepository;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 
+@DataJpaTest(properties = {"spring.flyway.enabled=false", "spring.jpa.hibernate.ddl-auto=create-drop"})
 class KnowledgeDocumentRepositoryTest {
+  @Autowired KnowledgeDocumentRepository repository;
+  @Autowired UserRepository users;
+
   @Test
-  void archiveDeactivatesDocumentAndChangesStatus() {
-    KnowledgeDocument document = KnowledgeDocument.builder().active(true).status(KnowledgeDocumentStatus.READY).build();
-    document.archive();
-    assertEquals(KnowledgeDocumentStatus.ARCHIVED, document.getStatus());
-    assertFalse(document.isActive());
+  void filtersOnlyActiveReadyDocuments() {
+    User owner = owner();
+    repository.save(doc("ready", KnowledgeDocumentStatus.READY, true, owner));
+    repository.save(doc("processing", KnowledgeDocumentStatus.PROCESSING, true, owner));
+    repository.save(doc("archived", KnowledgeDocumentStatus.ARCHIVED, false, owner));
+    assertThat(repository.findByStatusAndActiveTrue(KnowledgeDocumentStatus.READY)).hasSize(1);
   }
 
   @Test
-  void statusEnumContainsWorkflowStates() {
-    assertArrayEquals(
-        new KnowledgeDocumentStatus[] {
-          KnowledgeDocumentStatus.UPLOADED,
-          KnowledgeDocumentStatus.PROCESSING,
-          KnowledgeDocumentStatus.READY,
-          KnowledgeDocumentStatus.FAILED,
-          KnowledgeDocumentStatus.ARCHIVED
-        },
-        KnowledgeDocumentStatus.values());
+  void findsDuplicateBySha256() {
+    User owner = owner();
+    repository.save(doc("one", KnowledgeDocumentStatus.UPLOADED, false, owner));
+    assertThat(repository.existsBySha256("duplicate-hash")).isTrue();
+    assertThat(repository.findBySha256("duplicate-hash")).isPresent();
+  }
+
+  @Test
+  void archiveBehaviorRemovesDocumentFromActiveReadyResults() {
+    User owner = owner();
+    KnowledgeDocument document = repository.save(doc("archive", KnowledgeDocumentStatus.READY, true, owner));
+    document.archive();
+    repository.save(document);
+    assertThat(repository.findByStatusAndActiveTrue(KnowledgeDocumentStatus.READY)).isEmpty();
+  }
+
+  private User owner() {
+    return users.save(User.builder().email(UUID.randomUUID() + "@test.local").password("x").build());
+  }
+
+  private KnowledgeDocument doc(String name, KnowledgeDocumentStatus status, boolean active, User owner) {
+    return KnowledgeDocument.builder().id(UUID.randomUUID()).originalFilename(name + ".pdf").sha256(name.equals("one") ? "duplicate-hash" : name).status(status).active(active).createdBy(owner).build();
   }
 }
