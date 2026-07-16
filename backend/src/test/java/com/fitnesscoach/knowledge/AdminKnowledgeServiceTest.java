@@ -63,6 +63,47 @@ class AdminKnowledgeServiceTest {
   }
 
   @Test
+  void uploadRejectsNonPdfContentTypeBeforeCallingPython() {
+    AdminKnowledgeService service =
+        new AdminKnowledgeService(client, documents, auditEvents, properties(), objectMapper);
+    MockMultipartFile file =
+        new MockMultipartFile(
+            "file", "guide.pdf", MediaType.TEXT_PLAIN_VALUE, "%PDF-1.7 valid".getBytes(StandardCharsets.US_ASCII));
+
+    assertThatThrownBy(() -> service.upload(admin(), file))
+        .isInstanceOf(KnowledgeException.class)
+        .satisfies(
+            error -> {
+              KnowledgeException known = (KnowledgeException) error;
+              assertThat(known.status()).isEqualTo(HttpStatus.BAD_REQUEST);
+              assertThat(known.code()).isEqualTo("INVALID_PDF");
+            });
+
+    verifyNoInteractions(documents, client, auditEvents);
+  }
+
+  @Test
+  void uploadRejectsPdfLargerThan15MbBeforeCallingPython() {
+    AdminKnowledgeService service =
+        new AdminKnowledgeService(client, documents, auditEvents, properties(), objectMapper);
+    byte[] oversized = new byte[(int) DataSize.ofMegabytes(15).toBytes() + 1];
+    System.arraycopy("%PDF-".getBytes(StandardCharsets.US_ASCII), 0, oversized, 0, 5);
+    MockMultipartFile file =
+        new MockMultipartFile("file", "guide.pdf", MediaType.APPLICATION_PDF_VALUE, oversized);
+
+    assertThatThrownBy(() -> service.upload(admin(), file))
+        .isInstanceOf(KnowledgeException.class)
+        .satisfies(
+            error -> {
+              KnowledgeException known = (KnowledgeException) error;
+              assertThat(known.status()).isEqualTo(HttpStatus.PAYLOAD_TOO_LARGE);
+              assertThat(known.code()).isEqualTo("FILE_TOO_LARGE");
+            });
+
+    verifyNoInteractions(documents, client, auditEvents);
+  }
+
+  @Test
   void uploadReturnsUploadedAndWritesAuditWhenPythonAcceptsFile() {
     AdminKnowledgeService service =
         new AdminKnowledgeService(client, documents, auditEvents, properties(), objectMapper);
