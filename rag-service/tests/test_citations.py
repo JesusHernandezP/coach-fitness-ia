@@ -71,7 +71,7 @@ def test_grounded_answer_returns_citations_with_document_chunk_and_excerpt(setti
     )
 
     assert response.grounding_status == "GROUNDED"
-    assert response.citations == [
+    assert [citation.model_dump(by_alias=True) for citation in response.citations] == [
         {
             "documentId": hit.document_id,
             "fileName": "guia-nutricion.pdf",

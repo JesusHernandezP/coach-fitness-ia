@@ -110,11 +110,6 @@ class CitationResponse(BaseModel):
     snippet: str
     score: float
 
-    def __eq__(self, other: object) -> bool:
-        if isinstance(other, dict):
-            return self.model_dump(by_alias=True) == other
-        return super().__eq__(other)
-
     @classmethod
     def from_hit(
         cls,
