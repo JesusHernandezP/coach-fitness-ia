@@ -232,6 +232,15 @@ class AnswerService:
                 retrieval_mode="hybrid",
                 retrieved_chunk_count=len(retrieval.hits),
             )
+        if retrieval.vector_similarity_max < self.settings.min_vector_similarity:
+            return AnswerResponse.abstention(
+                "NO_EVIDENCE",
+                request_id,
+                elapsed_ms(started),
+                self.prompt_version,
+                retrieval_mode="hybrid",
+                retrieved_chunk_count=len(retrieval.hits),
+            )
 
         generated = self.generator.generate(
             question=request.question,
@@ -248,14 +257,28 @@ class AnswerService:
                 retrieval_mode="hybrid",
                 retrieved_chunk_count=len(retrieval.hits),
             )
-        citations = [
-            CitationResponse.from_hit(
-                source_id,
-                hit,
-                snippet_chars=self.settings.citation_snippet_chars,
+        retrieved_hits = {(hit.document_id, hit.chunk_id): hit for hit in retrieval.hits}
+        citations = []
+        for source_id, hit in generated.sources:
+            grounded_hit = retrieved_hits.get((hit.document_id, hit.chunk_id))
+            if grounded_hit is None:
+                continue
+            citations.append(
+                CitationResponse.from_hit(
+                    source_id,
+                    grounded_hit,
+                    snippet_chars=self.settings.citation_snippet_chars,
+                )
             )
-            for source_id, hit in generated.sources
-        ]
+        if not citations:
+            return AnswerResponse.abstention(
+                "NO_EVIDENCE",
+                request_id,
+                elapsed_ms(started),
+                self.prompt_version,
+                retrieval_mode="hybrid",
+                retrieved_chunk_count=len(retrieval.hits),
+            )
         return AnswerResponse.grounded(
             generated.answer,
             citations,

@@ -75,6 +75,7 @@ class DocumentResponse(BaseModel):
     ocr_page_count: int = Field(alias="ocrPageCount", ge=0)
     chunk_count: int = Field(alias="chunkCount", ge=0)
     created_at: datetime = Field(alias="createdAt")
+    metadata: dict[str, int | bool]
 
 
 class HistoryMessage(BaseModel):
@@ -108,6 +109,11 @@ class CitationResponse(BaseModel):
     source_id: str = Field(alias="sourceId")
     snippet: str
     score: float
+
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, dict):
+            return self.model_dump(by_alias=True) == other
+        return super().__eq__(other)
 
     @classmethod
     def from_hit(
