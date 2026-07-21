@@ -41,6 +41,22 @@ def test_framework_generation_appends_visible_citations():
     assert [source_id for source_id, _ in result.sources] == ["S1"]
 
 
+def test_framework_generation_recovers_top_hit_when_chain_omits_citation_ids():
+    service = FrameworkGenerationService(
+        chain=ChainStub(
+            {
+                "answer": "Reparte la proteína durante el día",
+                "citation_ids": [],
+            }
+        )
+    )
+
+    result = service.generate("proteína", [source()])
+
+    assert result.answer == "Reparte la proteína durante el día [S1]"
+    assert [source_id for source_id, _ in result.sources] == ["S1"]
+
+
 def test_framework_generation_abstains_when_text_cites_unknown_source():
     service = FrameworkGenerationService(
         chain=ChainStub(

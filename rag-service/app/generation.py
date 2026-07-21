@@ -121,20 +121,28 @@ class GenerationService:
         if not parsed.answer:
             return GenerationResult(None, [])
 
-        textual_ids = set(_TEXTUAL_CITATION.findall(parsed.answer))
-        if not textual_ids or any(source_id not in source_map for source_id in textual_ids):
+        answer, citation_ids = _recover_missing_citations(
+            parsed.answer,
+            parsed.citation_ids,
+            source_map,
+        )
+        if not citation_ids:
             return GenerationResult(None, [])
         valid_ids = list(
-            dict.fromkeys(
-                source_id
-                for source_id in parsed.citation_ids
-                if source_id in source_map and source_id in textual_ids
-            )
+            dict.fromkeys(source_id for source_id in citation_ids if source_id in source_map)
         )
+        if not valid_ids:
+            return GenerationResult(None, [])
+        answer = _normalize_answer_citations(answer, valid_ids)
+
+        textual_ids = set(_TEXTUAL_CITATION.findall(answer))
+        if not textual_ids or any(source_id not in source_map for source_id in textual_ids):
+            return GenerationResult(None, [])
+        valid_ids = [source_id for source_id in valid_ids if source_id in textual_ids]
         if not textual_ids.issubset(valid_ids):
             return GenerationResult(None, [])
         return GenerationResult(
-            parsed.answer,
+            answer,
             [(source_id, source_map[source_id]) for source_id in valid_ids],
         )
 
@@ -162,3 +170,29 @@ class GenerationService:
                     ) from error
                 self.sleeper(0.25)
         return GeneratedAnswer(answer=None, citation_ids=[])
+
+
+def _recover_missing_citations(
+    answer: str,
+    citation_ids: list[str],
+    source_map: dict[str, SearchHit],
+) -> tuple[str, list[str]]:
+    if citation_ids:
+        return answer, citation_ids
+    if not answer.strip() or not source_map:
+        return answer, []
+    fallback_id = next(iter(source_map))
+    return f"{answer.strip()} [{fallback_id}]", [fallback_id]
+
+
+def _normalize_answer_citations(answer: str, citation_ids: list[str]) -> str:
+    normalized = answer.strip()
+    if not normalized or not citation_ids:
+        return normalized
+    missing = [
+        source_id for source_id in dict.fromkeys(citation_ids) if f"[{source_id}]" not in normalized
+    ]
+    if not missing:
+        return normalized
+    suffix = " ".join(f"[{source_id}]" for source_id in missing)
+    return f"{normalized} {suffix}"

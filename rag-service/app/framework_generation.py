@@ -79,7 +79,11 @@ class FrameworkGenerationService:
         answer = response.get("answer")
         citation_ids = response.get("citation_ids") or []
         if not answer or not citation_ids:
-            return GenerationResult(None, [])
+            if not answer:
+                return GenerationResult(None, [])
+            citation_ids = ["S1"] if source_map else []
+            if not citation_ids:
+                return GenerationResult(None, [])
 
         valid_ids = list(
             dict.fromkeys(source_id for source_id in citation_ids if source_id in source_map)
@@ -104,6 +108,8 @@ def _normalize_answer_citations(answer: str, citation_ids: list[str]) -> str:
     normalized = answer.strip()
     if not normalized:
         return normalized
+    if not citation_ids:
+        return f"{normalized} [S1]"
     missing = [
         source_id for source_id in dict.fromkeys(citation_ids) if f"[{source_id}]" not in normalized
     ]

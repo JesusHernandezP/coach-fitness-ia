@@ -104,8 +104,9 @@ services:
     environment:
       RAG_DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-changeme}@postgres:5432/${POSTGRES_DB:-fitnesscoach}
       RAG_INTERNAL_TOKEN: test-internal-token-32-characters
-      GROQ_API_KEY: test-not-called
+      GROQ_API_KEY: ${GROQ_API_KEY}
       RAG_MODEL_LOCAL_FILES_ONLY: "true"
+      RAG_FRAMEWORK_ENABLED: ${RAG_FRAMEWORK_ENABLED:-true}
 
 volumes:
   postgres_data:

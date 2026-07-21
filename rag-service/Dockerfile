@@ -20,6 +20,7 @@ COPY scripts/preload_model.py scripts/preload_model.py
 RUN uv run --no-sync python scripts/preload_model.py
 COPY scripts scripts
 COPY app app
+COPY evals evals
 COPY alembic.ini ./
 COPY migrations migrations
 
