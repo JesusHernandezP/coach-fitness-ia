@@ -151,7 +151,7 @@ class ChatServiceTest {
     when(conversationRepo.findByIdAndUserId(1L, 1L)).thenReturn(Optional.of(conversation));
     when(messageRepo.findByConversationIdOrderByCreatedAtAsc(1L)).thenReturn(List.of(legacy));
 
-    MessageResponse result = chatService.listMessages(1L, 1L).getFirst();
+    MessageResponse result = chatService.listMessages(1L, 1L).get(0);
 
     assertThat(result.groundingStatus()).isNull();
     assertThat(result.citations()).isEmpty();
