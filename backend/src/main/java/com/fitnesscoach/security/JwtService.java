@@ -1,10 +1,13 @@
 package com.fitnesscoach.security;
 
+import com.fitnesscoach.user.User;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.Function;
 import javax.crypto.SecretKey;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,7 +23,12 @@ public class JwtService {
   private String secret;
 
   public String generateToken(UserDetails user) {
+    Map<String, Object> claims = new HashMap<>();
+    if (user instanceof User appUser) {
+      claims.put("role", appUser.getRole().name());
+    }
     return Jwts.builder()
+        .claims(claims)
         .subject(user.getUsername())
         .issuedAt(new Date())
         .expiration(new Date(System.currentTimeMillis() + EXPIRATION_MS))

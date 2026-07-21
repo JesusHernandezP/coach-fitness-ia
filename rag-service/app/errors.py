@@ -5,6 +5,7 @@ from http import HTTPStatus
 from uuid import UUID, uuid4
 
 from fastapi import Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 
@@ -41,5 +42,23 @@ async def rag_http_error_handler(request: Request, error: RagHttpError) -> JSONR
             "message": error.message,
             "path": request.url.path,
             "traceId": str(request_trace_id(request)),
+        },
+    )
+
+
+async def request_validation_error_handler(
+    request: Request, error: RequestValidationError
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=422,
+        content={
+            "timestamp": datetime.now(UTC).isoformat(),
+            "status": 422,
+            "error": "Unprocessable Entity",
+            "code": "REQUEST_VALIDATION_ERROR",
+            "message": "Invalid request payload",
+            "path": request.url.path,
+            "traceId": str(request_trace_id(request)),
+            "details": error.errors(),
         },
     )

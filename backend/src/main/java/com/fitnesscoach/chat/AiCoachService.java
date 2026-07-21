@@ -1,5 +1,6 @@
 package com.fitnesscoach.chat;
 
+import com.fitnesscoach.knowledge.KnowledgeService;
 import com.fitnesscoach.knowledge.PythonRagClient;
 import com.fitnesscoach.knowledge.RagAnswerRequest;
 import com.fitnesscoach.knowledge.RagAnswerResponse;
@@ -36,6 +37,7 @@ public class AiCoachService {
   private final AiCompletionClient completionClient;
   private final PythonRagClient pythonRagClient;
   private final RagProperties ragProperties;
+  private final KnowledgeService knowledgeService;
 
   public AiCoachReply answer(
       Long userId,
@@ -119,15 +121,17 @@ public class AiCoachService {
     }
     try {
       RagAnswerResponse rag =
-          pythonRagClient.answer(
-              userId, ragRequest(userText, context.prompt(), history, ragEngine));
+          knowledgeService.syncAndFilterPublishedAnswer(
+              userId,
+              pythonRagClient.answer(
+                  userId, ragRequest(userText, context.prompt(), history, ragEngine)));
       if (rag.isGrounded()) {
         return AiCoachReply.grounded(rag.answer(), rag);
       }
       if (rag.isAbstention()) {
         String fallback =
             completionClient.complete(buildMessages(context.prompt(), history, userText));
-        return AiCoachReply.generalFallback(fallback, rag);
+        return AiCoachReply.abstentionFallback(fallback, rag);
       }
       throw new RagUnavailableException("RAG_INVALID_RESPONSE", "Invalid RAG response contract");
     } catch (RagUnavailableException exception) {

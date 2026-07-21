@@ -4,12 +4,18 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -21,10 +27,13 @@ public class KnowledgeService {
 
   private final PythonRagClient client;
   private final RagProperties properties;
+  private final KnowledgeDocumentRepository documents;
 
-  public KnowledgeService(PythonRagClient client, RagProperties properties) {
+  public KnowledgeService(
+      PythonRagClient client, RagProperties properties, KnowledgeDocumentRepository documents) {
     this.client = client;
     this.properties = properties;
+    this.documents = documents;
   }
 
   public KnowledgeStatusResponse status() {
@@ -40,9 +49,108 @@ public class KnowledgeService {
     return client.upload(userId, file);
   }
 
+  @Transactional
   public List<KnowledgeDocumentResponse> list(Long userId) {
     requireEnabled();
-    return client.listDocuments(userId);
+    List<KnowledgeDocumentResponse> remoteDocuments = client.listDocuments(userId);
+    syncRemoteDocuments(remoteDocuments);
+    return remoteDocuments;
+  }
+
+  @Transactional(readOnly = true)
+  public RagAnswerResponse filterPublishedAnswer(RagAnswerResponse response) {
+    if (response == null || response.citations().isEmpty()) {
+      return response;
+    }
+    Set<UUID> publishedIds =
+        new LinkedHashSet<>(
+            documents.findByStatusAndActiveTrue(KnowledgeDocumentStatus.READY).stream()
+                .map(KnowledgeDocument::getId)
+                .toList());
+    List<CitationResponse> publishedCitations =
+        response.citations().stream()
+            .filter(citation -> publishedIds.contains(citation.documentId()))
+            .toList();
+    if (!publishedCitations.isEmpty()) {
+      return new RagAnswerResponse(
+          response.answer(),
+          response.groundingStatus(),
+          publishedCitations,
+          response.traceId(),
+          response.latencyMs(),
+          response.promptVersion(),
+          response.model(),
+          response.ragEngine(),
+          response.retrievalMode(),
+          response.retrievedChunkCount());
+    }
+    return new RagAnswerResponse(
+        null,
+        GroundingStatus.NO_EVIDENCE,
+        List.of(),
+        response.traceId(),
+        response.latencyMs(),
+        response.promptVersion(),
+        response.model(),
+        response.ragEngine(),
+        response.retrievalMode(),
+        response.retrievedChunkCount());
+  }
+
+  @Transactional
+  public RagAnswerResponse syncAndFilterPublishedAnswer(Long userId, RagAnswerResponse response) {
+    requireEnabled();
+    syncRemoteDocuments(client.listDocuments(userId));
+    return filterPublishedAnswer(response);
+  }
+
+  private void syncRemoteDocuments(List<KnowledgeDocumentResponse> remoteDocuments) {
+    if (remoteDocuments == null || remoteDocuments.isEmpty()) {
+      return;
+    }
+    List<UUID> ids = remoteDocuments.stream().map(KnowledgeDocumentResponse::id).toList();
+    var localById =
+        documents.findByIdIn(ids).stream()
+            .collect(Collectors.toMap(KnowledgeDocument::getId, Function.identity()));
+    for (KnowledgeDocumentResponse remote : remoteDocuments) {
+      KnowledgeDocument local = localById.get(remote.id());
+      if (local == null || local.getStatus() == KnowledgeDocumentStatus.ARCHIVED) {
+        continue;
+      }
+      applyRemoteState(local, remote);
+    }
+  }
+
+  private void applyRemoteState(KnowledgeDocument local, KnowledgeDocumentResponse remote) {
+    KnowledgeDocumentStatus remoteStatus = parseStatus(remote.status());
+    if (remoteStatus == null) {
+      return;
+    }
+    local.setPageCount(remote.pageCount());
+    local.setOcrPageCount(remote.ocrPageCount());
+    local.setChunkCount(remote.chunkCount());
+    if (remoteStatus == KnowledgeDocumentStatus.FAILED) {
+      local.setStatus(KnowledgeDocumentStatus.FAILED);
+      local.setActive(false);
+      return;
+    }
+    if (remoteStatus == KnowledgeDocumentStatus.PROCESSING
+        && local.getStatus() == KnowledgeDocumentStatus.UPLOADED) {
+      local.setStatus(KnowledgeDocumentStatus.PROCESSING);
+      return;
+    }
+    if (remoteStatus == KnowledgeDocumentStatus.READY
+        && local.getStatus() != KnowledgeDocumentStatus.ARCHIVED) {
+      local.setStatus(KnowledgeDocumentStatus.READY);
+    }
+  }
+
+  private KnowledgeDocumentStatus parseStatus(String status) {
+    try {
+      return KnowledgeDocumentStatus.valueOf(status);
+    } catch (IllegalArgumentException | NullPointerException ignored) {
+      return null;
+    }
   }
 
   private void requireEnabled() {

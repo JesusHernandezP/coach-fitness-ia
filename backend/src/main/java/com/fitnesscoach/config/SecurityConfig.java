@@ -1,7 +1,11 @@
 package com.fitnesscoach.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fitnesscoach.security.JwtAuthFilter;
 import com.fitnesscoach.user.UserDetailsServiceImpl;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -31,6 +35,7 @@ public class SecurityConfig {
 
   private final JwtAuthFilter jwtAuthFilter;
   private final UserDetailsServiceImpl userDetailsService;
+  private final ObjectMapper objectMapper;
 
   @Value("${app.cors.allowed-origins}")
   private String allowedOrigins;
@@ -53,19 +58,45 @@ public class SecurityConfig {
                         "/v3/api-docs/**",
                         "/error")
                     .permitAll()
+                    .requestMatchers("/api/v1/admin/**")
+                    .hasRole("ADMIN")
                     .anyRequest()
                     .authenticated())
         .exceptionHandling(
             ex ->
                 ex.authenticationEntryPoint(
-                    (req, res, e) ->
-                        res.sendError(
-                            jakarta.servlet.http.HttpServletResponse.SC_UNAUTHORIZED,
-                            "No autenticado")))
+                        (req, res, e) ->
+                            writeSecurityError(
+                                res,
+                                HttpServletResponse.SC_UNAUTHORIZED,
+                                "Unauthorized",
+                                "No autenticado",
+                                req.getRequestURI()))
+                    .accessDeniedHandler(
+                        (req, res, e) ->
+                            writeSecurityError(
+                                res,
+                                HttpServletResponse.SC_FORBIDDEN,
+                                "Forbidden",
+                                "No autorizado",
+                                req.getRequestURI())))
         .authenticationProvider(authenticationProvider())
         .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
         .build();
   }
+
+  private void writeSecurityError(
+      HttpServletResponse response, int status, String error, String message, String path)
+      throws IOException {
+    response.setStatus(status);
+    response.setContentType("application/json");
+    objectMapper.writeValue(
+        response.getWriter(),
+        new SecurityErrorResponse(Instant.now().toString(), status, error, message, path));
+  }
+
+  private record SecurityErrorResponse(
+      String timestamp, int status, String error, String message, String path) {}
 
   @Bean
   public CorsConfigurationSource corsConfigurationSource() {

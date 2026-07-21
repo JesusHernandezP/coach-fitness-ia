@@ -1,0 +1,5 @@
+{"question":"¿Cómo repartir la proteína durante el día?","expected_pages":[2],"answerable":true}
+{"question":"¿Qué recomienda sobre hidratación?","expected_pages":[3],"answerable":true}
+{"question":"¿Cuándo priorizar carbohidratos alrededor del entrenamiento?","expected_pages":[4],"answerable":true}
+{"question":"¿Qué pauta de descanso propone la guía?","expected_pages":[5],"answerable":true}
+{"question":"¿Cuál es el teléfono del autor?","expected_pages":[],"answerable":false}

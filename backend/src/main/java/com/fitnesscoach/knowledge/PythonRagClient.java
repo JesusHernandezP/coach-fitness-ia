@@ -63,9 +63,16 @@ public class PythonRagClient {
   }
 
   public KnowledgeDocumentResponse upload(Long userId, MultipartFile file) {
+    return upload(null, userId, file);
+  }
+
+  public KnowledgeDocumentResponse upload(UUID documentId, Long userId, MultipartFile file) {
     requireUserId(userId);
     MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
     body.add("file", multipartResource(file));
+    if (documentId != null) {
+      body.add("documentId", documentId.toString());
+    }
     try {
       return uploadClient
           .post()
@@ -76,6 +83,24 @@ public class PythonRagClient {
           .retrieve()
           .onStatus(status -> status.isError(), this::handleKnowledgeError)
           .body(KnowledgeDocumentResponse.class);
+    } catch (KnowledgeException | RagUnavailableException exception) {
+      throw exception;
+    } catch (RestClientException exception) {
+      throw new RagUnavailableException(UNAVAILABLE_MESSAGE, exception);
+    }
+  }
+
+  public void retry(UUID documentId, Long userId) {
+    Objects.requireNonNull(documentId, "documentId must not be null");
+    requireUserId(userId);
+    try {
+      uploadClient
+          .post()
+          .uri("/internal/v1/documents/{id}/retry", documentId)
+          .headers(headers -> addTrustedHeaders(headers, userId))
+          .retrieve()
+          .onStatus(status -> status.isError(), this::handleKnowledgeError)
+          .toBodilessEntity();
     } catch (KnowledgeException | RagUnavailableException exception) {
       throw exception;
     } catch (RestClientException exception) {

@@ -75,6 +75,7 @@ class DocumentResponse(BaseModel):
     ocr_page_count: int = Field(alias="ocrPageCount", ge=0)
     chunk_count: int = Field(alias="chunkCount", ge=0)
     created_at: datetime = Field(alias="createdAt")
+    metadata: dict[str, int | bool]
 
 
 class HistoryMessage(BaseModel):

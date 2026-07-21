@@ -24,7 +24,7 @@ class RagRepository:
             rows = cursor.execute(
                 """
                 SELECT id, original_filename, status, page_count, ocr_page_count,
-                       chunk_count, created_at
+                       chunk_count, version, created_at
                 FROM rag.documents
                 WHERE user_id = %(user_id)s
                 ORDER BY created_at DESC
@@ -42,7 +42,7 @@ class RagRepository:
             row = cursor.execute(
                 """
                 SELECT id, original_filename, status, page_count, ocr_page_count,
-                       chunk_count, created_at
+                       chunk_count, version, created_at
                 FROM rag.documents
                 WHERE user_id = %(user_id)s AND sha256 = %(sha256)s
                 """,
@@ -72,13 +72,13 @@ class RagRepository:
                 """
                 INSERT INTO rag.documents (
                     id, user_id, original_filename, sha256, status, page_count,
-                    ocr_page_count, chunk_count, embedding_model
+                    ocr_page_count, chunk_count, embedding_model, version
                 ) VALUES (
                     %(id)s, %(user_id)s, %(file_name)s, %(sha256)s, 'READY',
                     %(page_count)s, %(ocr_page_count)s, %(chunk_count)s,
-                    %(embedding_model)s
+                    %(embedding_model)s, 1
                 )
-                RETURNING created_at
+                RETURNING version, created_at
                 """,
                 {
                     "id": document_id,
@@ -90,7 +90,7 @@ class RagRepository:
                     "chunk_count": len(chunks),
                     "embedding_model": self.embedding_model,
                 },
-            ).fetchone()[0]
+            ).fetchone()
             for chunk, embedding in zip(chunks, embeddings, strict=True):
                 connection.execute(
                     """
@@ -117,7 +117,13 @@ class RagRepository:
             pageCount=page_count,
             ocrPageCount=ocr_page_count,
             chunkCount=len(chunks),
-            createdAt=created_at,
+            createdAt=created_at[1],
+            metadata={
+                "pages": page_count,
+                "hasOcr": ocr_page_count > 0,
+                "chunks": len(chunks),
+                "documentVersion": int(created_at[0]),
+            },
         )
 
     def hybrid_candidates(
@@ -199,6 +205,12 @@ class RagRepository:
             ocrPageCount=row["ocr_page_count"],
             chunkCount=row["chunk_count"],
             createdAt=row["created_at"],
+            metadata={
+                "pages": row["page_count"],
+                "hasOcr": row["ocr_page_count"] > 0,
+                "chunks": row["chunk_count"],
+                "documentVersion": row["version"],
+            },
         )
 
     @staticmethod

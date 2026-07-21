@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from logging.config import fileConfig
 
 from alembic import context
@@ -13,7 +14,7 @@ target_metadata = None
 
 
 def _database_url() -> str:
-    url = config.get_main_option("sqlalchemy.url")
+    url = os.getenv("RAG_DATABASE_URL") or config.get_main_option("sqlalchemy.url")
     if url.startswith("postgresql://"):
         return url.replace("postgresql://", "postgresql+psycopg://", 1)
     return url

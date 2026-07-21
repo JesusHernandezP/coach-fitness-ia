@@ -23,10 +23,11 @@ import org.springframework.util.unit.DataSize;
 class KnowledgeServiceTest {
 
   @Mock private PythonRagClient client;
+  @Mock private KnowledgeDocumentRepository documents;
 
   @Test
   void disabledStatusNeverCallsPython() {
-    KnowledgeService service = new KnowledgeService(client, properties(false));
+    KnowledgeService service = new KnowledgeService(client, properties(false), documents);
 
     assertThat(service.status()).isEqualTo(new KnowledgeStatusResponse(false, false));
     verifyNoInteractions(client);
@@ -34,7 +35,7 @@ class KnowledgeServiceTest {
 
   @Test
   void enabledStatusReflectsPythonReadiness() {
-    KnowledgeService service = new KnowledgeService(client, properties(true));
+    KnowledgeService service = new KnowledgeService(client, properties(true), documents);
     when(client.ready()).thenReturn(false);
 
     assertThat(service.status()).isEqualTo(new KnowledgeStatusResponse(true, false));
@@ -43,7 +44,7 @@ class KnowledgeServiceTest {
 
   @Test
   void uploadForwardsOnlyAuthenticatedUser() {
-    KnowledgeService service = new KnowledgeService(client, properties(true));
+    KnowledgeService service = new KnowledgeService(client, properties(true), documents);
     MockMultipartFile file = pdf("guide.pdf", "%PDF-1.7 valid");
 
     service.upload(17L, file);
@@ -53,7 +54,7 @@ class KnowledgeServiceTest {
 
   @Test
   void listForwardsAuthenticatedUser() {
-    KnowledgeService service = new KnowledgeService(client, properties(true));
+    KnowledgeService service = new KnowledgeService(client, properties(true), documents);
     when(client.listDocuments(17L)).thenReturn(List.of());
 
     assertThat(service.list(17L)).isEmpty();
@@ -62,7 +63,7 @@ class KnowledgeServiceTest {
 
   @Test
   void disabledDocumentOperationsNeverCallPython() {
-    KnowledgeService service = new KnowledgeService(client, properties(false));
+    KnowledgeService service = new KnowledgeService(client, properties(false), documents);
 
     assertThatThrownBy(() -> service.upload(17L, pdf("guide.pdf", "%PDF-1.7 valid")))
         .isInstanceOf(KnowledgeException.class)
@@ -117,7 +118,7 @@ class KnowledgeServiceTest {
     MockMultipartFile file =
         new MockMultipartFile("file", "guide.pdf", MediaType.APPLICATION_PDF_VALUE, oversized);
 
-    KnowledgeService service = new KnowledgeService(client, properties(true));
+    KnowledgeService service = new KnowledgeService(client, properties(true), documents);
 
     assertThatThrownBy(() -> service.upload(17L, file))
         .isInstanceOf(KnowledgeException.class)
@@ -131,7 +132,7 @@ class KnowledgeServiceTest {
   }
 
   private void assertInvalid(MockMultipartFile file) {
-    KnowledgeService service = new KnowledgeService(client, properties(true));
+    KnowledgeService service = new KnowledgeService(client, properties(true), documents);
 
     assertThatThrownBy(() -> service.upload(17L, file))
         .isInstanceOf(KnowledgeException.class)

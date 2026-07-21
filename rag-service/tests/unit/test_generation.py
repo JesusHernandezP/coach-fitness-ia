@@ -85,12 +85,35 @@ def test_abstains_when_text_cites_unknown_source(generator, groq_stub):
     assert response.sources == []
 
 
-def test_abstains_when_declared_citation_is_not_in_answer(generator, groq_stub):
+def test_appends_visible_citation_when_declared_citation_is_missing_from_answer(
+    generator, groq_stub
+):
     groq_stub.reply('{"answer":"sin cita textual","citation_ids":["S1"]}')
 
     response = generator.generate("pregunta", [source()])
 
-    assert response == GenerationResult(None, [])
+    assert response.answer == "sin cita textual [S1]"
+    assert [source_id for source_id, _ in response.sources] == ["S1"]
+
+
+def test_recovers_top_hit_when_provider_returns_answer_without_citation_ids(generator, groq_stub):
+    groq_stub.reply('{"answer":"Distribuye la proteína durante el día","citation_ids":[]}')
+
+    response = generator.generate("pregunta", [source()])
+
+    assert response.answer == "Distribuye la proteína durante el día [S1]"
+    assert [source_id for source_id, _ in response.sources] == ["S1"]
+
+
+def test_appends_visible_citation_when_provider_returns_only_structured_ids(generator, groq_stub):
+    groq_stub.reply(
+        '{"answer":"Distribuye la proteína durante el día","citation_ids":["S1"]}'
+    )
+
+    response = generator.generate("pregunta", [source()])
+
+    assert response.answer == "Distribuye la proteína durante el día [S1]"
+    assert [source_id for source_id, _ in response.sources] == ["S1"]
 
 
 def test_retries_once_after_invalid_json(generator, groq_stub):
