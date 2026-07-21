@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import com.fitnesscoach.knowledge.CitationResponse;
 import com.fitnesscoach.knowledge.GroundingStatus;
+import com.fitnesscoach.knowledge.KnowledgeService;
 import com.fitnesscoach.knowledge.PythonRagClient;
 import com.fitnesscoach.knowledge.RagAnswerRequest;
 import com.fitnesscoach.knowledge.RagAnswerResponse;
@@ -44,6 +45,7 @@ class AiCoachServiceTest {
   @Mock AiCompletionClient completionClient;
   @Mock PythonRagClient pythonRagClient;
   @Mock RagProperties ragProperties;
+  @Mock KnowledgeService knowledgeService;
 
   @InjectMocks AiCoachService aiCoachService;
 
@@ -137,6 +139,8 @@ class AiCoachServiceTest {
     when(ragProperties.contextMaxChars()).thenReturn(6000);
     when(ragProperties.topK()).thenReturn(5);
     when(pythonRagClient.answer(eq(1L), any())).thenReturn(groundedResponse());
+    when(knowledgeService.syncAndFilterPublishedAnswer(eq(1L), any()))
+        .thenAnswer(invocation -> invocation.getArgument(1));
 
     AiCoachReply reply =
         aiCoachService.answer(1L, conversation, "que dice la guia", List.of(), false);
@@ -158,6 +162,8 @@ class AiCoachServiceTest {
     when(ragProperties.contextMaxChars()).thenReturn(6000);
     when(ragProperties.topK()).thenReturn(5);
     when(pythonRagClient.answer(eq(1L), any())).thenReturn(groundedResponse());
+    when(knowledgeService.syncAndFilterPublishedAnswer(eq(1L), any()))
+        .thenAnswer(invocation -> invocation.getArgument(1));
     List<Map<String, String>> history = new ArrayList<>();
     for (int index = 0; index < 8; index++) {
       history.add(
@@ -184,12 +190,13 @@ class AiCoachServiceTest {
     enableRagDefaults();
     RagAnswerResponse abstention = noEvidenceResponse(GroundingStatus.NO_EVIDENCE);
     when(pythonRagClient.answer(eq(1L), any())).thenReturn(abstention);
+    when(knowledgeService.syncAndFilterPublishedAnswer(1L, abstention)).thenReturn(abstention);
     when(completionClient.complete(any())).thenReturn("Respuesta general");
 
     AiCoachReply reply = aiCoachService.answer(1L, conversation, "pregunta", List.of(), false);
 
     assertThat(reply.content()).isEqualTo("Respuesta general");
-    assertThat(reply.metadata().groundingStatus()).isEqualTo(GroundingStatus.GENERAL_FALLBACK);
+    assertThat(reply.metadata().groundingStatus()).isEqualTo(GroundingStatus.NO_EVIDENCE);
     assertThat(reply.metadata().citations()).isEmpty();
     assertThat(reply.metadata().traceId()).isEqualTo(abstention.traceId());
     assertThat(reply.metadata().model()).isNull();
@@ -201,11 +208,13 @@ class AiCoachServiceTest {
     enableRagDefaults();
     when(pythonRagClient.answer(eq(1L), any()))
         .thenReturn(noEvidenceResponse(GroundingStatus.NO_DOCUMENTS));
+    when(knowledgeService.syncAndFilterPublishedAnswer(eq(1L), any()))
+        .thenAnswer(invocation -> invocation.getArgument(1));
     when(completionClient.complete(any())).thenReturn("Respuesta general");
 
     AiCoachReply reply = aiCoachService.answer(1L, conversation, "pregunta", List.of(), false);
 
-    assertThat(reply.metadata().groundingStatus()).isEqualTo(GroundingStatus.GENERAL_FALLBACK);
+    assertThat(reply.metadata().groundingStatus()).isEqualTo(GroundingStatus.NO_DOCUMENTS);
     assertThat(reply.metadata().citations()).isEmpty();
   }
 
@@ -239,6 +248,8 @@ class AiCoachServiceTest {
                 1L,
                 "rag-v1",
                 "model"));
+    when(knowledgeService.syncAndFilterPublishedAnswer(eq(1L), any()))
+        .thenAnswer(invocation -> invocation.getArgument(1));
     when(completionClient.complete(any())).thenReturn("Respuesta general");
 
     AiCoachReply reply = aiCoachService.answer(1L, conversation, "pregunta", List.of(), false);

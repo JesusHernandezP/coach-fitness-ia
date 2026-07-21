@@ -52,4 +52,19 @@ public record AiCoachReply(String content, RagMetadata metadata) {
             attempt.retrievalMode(),
             attempt.retrievedChunkCount()));
   }
+
+  public static AiCoachReply abstentionFallback(String content, RagAnswerResponse attempt) {
+    return new AiCoachReply(
+        content,
+        new RagMetadata(
+            attempt.groundingStatus(),
+            List.of(),
+            attempt.traceId(),
+            attempt.latencyMs(),
+            attempt.promptVersion(),
+            null,
+            attempt.ragEngine(),
+            attempt.retrievalMode(),
+            attempt.retrievedChunkCount()));
+  }
 }
