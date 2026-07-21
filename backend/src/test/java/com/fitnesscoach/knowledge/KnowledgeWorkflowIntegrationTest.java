@@ -6,9 +6,9 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.fitnesscoach.chat.AiCompletionClient;
 import com.fitnesscoach.chat.AiContextService;
 import com.fitnesscoach.chat.AiContextSnapshot;
-import com.fitnesscoach.chat.AiCompletionClient;
 import com.fitnesscoach.chat.ChatConversation;
 import com.fitnesscoach.chat.ChatConversationRepository;
 import com.fitnesscoach.chat.ChatMessageRepository;
@@ -57,13 +57,17 @@ class KnowledgeWorkflowIntegrationTest {
     User chatter = user("user-" + UUID.randomUUID() + "@example.test", Role.USER);
 
     KnowledgeDocument syncing =
-        knowledgeDocumentRepository.save(document(admin, "syncing.pdf", KnowledgeDocumentStatus.UPLOADED, false));
+        knowledgeDocumentRepository.save(
+            document(admin, "syncing.pdf", KnowledgeDocumentStatus.UPLOADED, false));
     KnowledgeDocument failing =
-        knowledgeDocumentRepository.save(document(admin, "failing.pdf", KnowledgeDocumentStatus.PROCESSING, true));
+        knowledgeDocumentRepository.save(
+            document(admin, "failing.pdf", KnowledgeDocumentStatus.PROCESSING, true));
     KnowledgeDocument published =
-        knowledgeDocumentRepository.save(document(admin, "published.pdf", KnowledgeDocumentStatus.READY, true));
+        knowledgeDocumentRepository.save(
+            document(admin, "published.pdf", KnowledgeDocumentStatus.READY, true));
     KnowledgeDocument archived =
-        knowledgeDocumentRepository.save(document(admin, "archived.pdf", KnowledgeDocumentStatus.ARCHIVED, false));
+        knowledgeDocumentRepository.save(
+            document(admin, "archived.pdf", KnowledgeDocumentStatus.ARCHIVED, false));
 
     when(pythonRagClient.listDocuments(chatter.getId()))
         .thenReturn(
@@ -93,28 +97,43 @@ class KnowledgeWorkflowIntegrationTest {
     when(aiCompletionClient.complete(any())).thenReturn("Fallback general");
 
     ChatConversation conversation =
-        chatConversationRepository.save(ChatConversation.builder().user(chatter).title("Knowledge").build());
+        chatConversationRepository.save(
+            ChatConversation.builder().user(chatter).title("Knowledge").build());
     try {
       MessageResponse response =
-          chatService.sendMessage(conversation.getId(), chatter.getId(), new ChatRequest("que dice la guia"));
+          chatService.sendMessage(
+              conversation.getId(), chatter.getId(), new ChatRequest("que dice la guia"));
 
-      assertThat(knowledgeDocumentRepository.findById(syncing.getId())).get().extracting(KnowledgeDocument::getStatus)
+      assertThat(knowledgeDocumentRepository.findById(syncing.getId()))
+          .get()
+          .extracting(KnowledgeDocument::getStatus)
           .isEqualTo(KnowledgeDocumentStatus.PROCESSING);
-      assertThat(knowledgeDocumentRepository.findById(failing.getId())).get().satisfies(document -> {
-        assertThat(document.getStatus()).isEqualTo(KnowledgeDocumentStatus.FAILED);
-        assertThat(document.isActive()).isFalse();
-        assertThat(document.getChunkCount()).isEqualTo(14);
-      });
-      assertThat(knowledgeDocumentRepository.findById(published.getId())).get().satisfies(document -> {
-        assertThat(document.getStatus()).isEqualTo(KnowledgeDocumentStatus.READY);
-        assertThat(document.isActive()).isTrue();
-        assertThat(document.getPageCount()).isEqualTo(12);
-      });
-      assertThat(knowledgeDocumentRepository.findById(archived.getId())).get().extracting(KnowledgeDocument::getStatus)
+      assertThat(knowledgeDocumentRepository.findById(failing.getId()))
+          .get()
+          .satisfies(
+              document -> {
+                assertThat(document.getStatus()).isEqualTo(KnowledgeDocumentStatus.FAILED);
+                assertThat(document.isActive()).isFalse();
+                assertThat(document.getChunkCount()).isEqualTo(14);
+              });
+      assertThat(knowledgeDocumentRepository.findById(published.getId()))
+          .get()
+          .satisfies(
+              document -> {
+                assertThat(document.getStatus()).isEqualTo(KnowledgeDocumentStatus.READY);
+                assertThat(document.isActive()).isTrue();
+                assertThat(document.getPageCount()).isEqualTo(12);
+              });
+      assertThat(knowledgeDocumentRepository.findById(archived.getId()))
+          .get()
+          .extracting(KnowledgeDocument::getStatus)
           .isEqualTo(KnowledgeDocumentStatus.ARCHIVED);
 
       assertThat(response.groundingStatus()).isEqualTo(GroundingStatus.GROUNDED);
-      assertThat(response.citations()).singleElement().extracting(CitationResponse::sourceId).isEqualTo("S1");
+      assertThat(response.citations())
+          .singleElement()
+          .extracting(CitationResponse::sourceId)
+          .isEqualTo("S1");
       assertThat(response.latencyMs()).isEqualTo(77L);
       assertThat(response.ragEngine()).isEqualTo("framework");
       assertThat(response.retrievalMode()).isEqualTo("hybrid");
@@ -137,7 +156,8 @@ class KnowledgeWorkflowIntegrationTest {
     User chatter = user("user-" + UUID.randomUUID() + "@example.test", Role.USER);
 
     KnowledgeDocument draft =
-        knowledgeDocumentRepository.save(document(admin, "draft.pdf", KnowledgeDocumentStatus.PROCESSING, false));
+        knowledgeDocumentRepository.save(
+            document(admin, "draft.pdf", KnowledgeDocumentStatus.PROCESSING, false));
     when(aiContextService.build(chatter.getId(), "hay evidencia"))
         .thenReturn(new AiContextSnapshot("perfil listo", true));
     when(pythonRagClient.listDocuments(chatter.getId()))
@@ -158,15 +178,18 @@ class KnowledgeWorkflowIntegrationTest {
     when(aiCompletionClient.complete(any())).thenReturn("Fallback general");
 
     ChatConversation conversation =
-        chatConversationRepository.save(ChatConversation.builder().user(chatter).title("Knowledge").build());
+        chatConversationRepository.save(
+            ChatConversation.builder().user(chatter).title("Knowledge").build());
     try {
       MessageResponse response =
-          chatService.sendMessage(conversation.getId(), chatter.getId(), new ChatRequest("hay evidencia"));
+          chatService.sendMessage(
+              conversation.getId(), chatter.getId(), new ChatRequest("hay evidencia"));
 
       assertThat(response.content()).isEqualTo("Fallback general");
       assertThat(response.groundingStatus()).isEqualTo(GroundingStatus.NO_EVIDENCE);
       assertThat(response.citations()).isEmpty();
-      assertThat(response.traceId()).isEqualTo(UUID.fromString("49be54c1-ef51-4e3a-adc3-d26cf1d790ad"));
+      assertThat(response.traceId())
+          .isEqualTo(UUID.fromString("49be54c1-ef51-4e3a-adc3-d26cf1d790ad"));
       assertThat(response.retrievedChunkCount()).isEqualTo(4);
     } finally {
       chatMessageRepository
@@ -200,10 +223,17 @@ class KnowledgeWorkflowIntegrationTest {
   private KnowledgeDocumentResponse remote(
       UUID id, String fileName, String status, int pageCount, int ocrPageCount, int chunkCount) {
     return new KnowledgeDocumentResponse(
-        id, fileName, status, pageCount, ocrPageCount, chunkCount, Instant.parse("2026-07-13T10:00:00Z"));
+        id,
+        fileName,
+        status,
+        pageCount,
+        ocrPageCount,
+        chunkCount,
+        Instant.parse("2026-07-13T10:00:00Z"));
   }
 
   private CitationResponse citation(UUID documentId, String fileName, String sourceId) {
-    return new CitationResponse(documentId, fileName, 4, 12L, sourceId, "Snippet " + sourceId, 0.42);
+    return new CitationResponse(
+        documentId, fileName, 4, 12L, sourceId, "Snippet " + sourceId, 0.42);
   }
 }

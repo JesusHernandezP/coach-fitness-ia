@@ -68,7 +68,10 @@ class AdminKnowledgeServiceTest {
         new AdminKnowledgeService(client, documents, auditEvents, properties(), objectMapper);
     MockMultipartFile file =
         new MockMultipartFile(
-            "file", "guide.pdf", MediaType.TEXT_PLAIN_VALUE, "%PDF-1.7 valid".getBytes(StandardCharsets.US_ASCII));
+            "file",
+            "guide.pdf",
+            MediaType.TEXT_PLAIN_VALUE,
+            "%PDF-1.7 valid".getBytes(StandardCharsets.US_ASCII));
 
     assertThatThrownBy(() -> service.upload(admin(), file))
         .isInstanceOf(KnowledgeException.class)
@@ -277,7 +280,8 @@ class AdminKnowledgeServiceTest {
     AdminKnowledgeService service =
         new AdminKnowledgeService(client, documents, auditEvents, properties(), objectMapper);
 
-    assertThat(service.list()).extracting(AdminKnowledgeDocumentResponse::id)
+    assertThat(service.list())
+        .extracting(AdminKnowledgeDocumentResponse::id)
         .containsExactly(newer.getId(), older.getId());
   }
 
@@ -293,9 +297,12 @@ class AdminKnowledgeServiceTest {
 
     service.upload(admin, file);
 
-    ArgumentCaptor<KnowledgeAuditEvent> eventCaptor = ArgumentCaptor.forClass(KnowledgeAuditEvent.class);
+    ArgumentCaptor<KnowledgeAuditEvent> eventCaptor =
+        ArgumentCaptor.forClass(KnowledgeAuditEvent.class);
     verify(auditEvents).save(eventCaptor.capture());
-    assertThat(eventCaptor.getValue().getMetadata()).contains("guide.pdf").doesNotContain("very secret body");
+    assertThat(eventCaptor.getValue().getMetadata())
+        .contains("guide.pdf")
+        .doesNotContain("very secret body");
   }
 
   private MockMultipartFile pdf(String name, String content) {
@@ -304,7 +311,12 @@ class AdminKnowledgeServiceTest {
   }
 
   private User admin() {
-    return User.builder().id(99L).email("admin@example.test").password("x").role(Role.ADMIN).build();
+    return User.builder()
+        .id(99L)
+        .email("admin@example.test")
+        .password("x")
+        .role(Role.ADMIN)
+        .build();
   }
 
   private KnowledgeDocument savedDocument(KnowledgeDocumentStatus status, boolean active) {
@@ -324,7 +336,9 @@ class AdminKnowledgeServiceTest {
   private String sha256(String value) {
     try {
       return java.util.HexFormat.of()
-          .formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.US_ASCII)));
+          .formatHex(
+              MessageDigest.getInstance("SHA-256")
+                  .digest(value.getBytes(StandardCharsets.US_ASCII)));
     } catch (NoSuchAlgorithmException exception) {
       throw new IllegalStateException(exception);
     }

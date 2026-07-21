@@ -60,7 +60,9 @@ public class AdminKnowledgeService {
     String sha256 = sha256(file);
     if (documents.existsBySha256(sha256)) {
       throw new KnowledgeException(
-          HttpStatus.CONFLICT, "DUPLICATE_DOCUMENT", "Ya existe un documento con el mismo contenido");
+          HttpStatus.CONFLICT,
+          "DUPLICATE_DOCUMENT",
+          "Ya existe un documento con el mismo contenido");
     }
 
     KnowledgeDocument document =
@@ -75,7 +77,8 @@ public class AdminKnowledgeService {
 
     try {
       client.upload(document.getId(), actor.getId(), file);
-      audit(actor, "UPLOAD", document, "SUCCESS", Map.of("fileName", document.getOriginalFilename()));
+      audit(
+          actor, "UPLOAD", document, "SUCCESS", Map.of("fileName", document.getOriginalFilename()));
       return map(document);
     } catch (KnowledgeException | RagUnavailableException exception) {
       markFailed(document, UPLOAD_FAILED_CODE, "No se pudo sincronizar el documento");
@@ -90,7 +93,9 @@ public class AdminKnowledgeService {
   @Transactional(readOnly = true)
   public List<AdminKnowledgeDocumentResponse> list() {
     requireEnabled();
-    return documents.findAll(Sort.by(Sort.Direction.DESC, "updatedAt")).stream().map(this::map).toList();
+    return documents.findAll(Sort.by(Sort.Direction.DESC, "updatedAt")).stream()
+        .map(this::map)
+        .toList();
   }
 
   @Transactional(readOnly = true)
@@ -221,7 +226,12 @@ public class AdminKnowledgeService {
     documents.save(document);
   }
 
-  private void audit(User actor, String action, KnowledgeDocument document, String result, Map<String, ?> metadata) {
+  private void audit(
+      User actor,
+      String action,
+      KnowledgeDocument document,
+      String result,
+      Map<String, ?> metadata) {
     auditEvents.save(
         KnowledgeAuditEvent.builder()
             .actor(actor)

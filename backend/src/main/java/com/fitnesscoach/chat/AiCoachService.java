@@ -1,10 +1,10 @@
 package com.fitnesscoach.chat;
 
+import com.fitnesscoach.knowledge.KnowledgeService;
 import com.fitnesscoach.knowledge.PythonRagClient;
 import com.fitnesscoach.knowledge.RagAnswerRequest;
 import com.fitnesscoach.knowledge.RagAnswerResponse;
 import com.fitnesscoach.knowledge.RagHistoryMessage;
-import com.fitnesscoach.knowledge.KnowledgeService;
 import com.fitnesscoach.knowledge.RagProperties;
 import com.fitnesscoach.knowledge.RagUnavailableException;
 import com.fitnesscoach.nutrition.DailyNutritionSummary;

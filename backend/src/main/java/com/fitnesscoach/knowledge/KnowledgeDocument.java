@@ -46,13 +46,28 @@ public class KnowledgeDocument {
   @Column(name = "updated_at", nullable = false)
   private Instant updatedAt;
 
-  @Column(name = "page_count") private Integer pageCount;
-  @Column(name = "ocr_page_count") private Integer ocrPageCount;
-  @Column(name = "ocr_used", nullable = false) @Builder.Default private boolean ocrUsed = false;
-  @Column(name = "chunk_count") private Integer chunkCount;
-  @Column(name = "error_code", length = 100) private String errorCode;
-  @Column(name = "error_message", length = 1000) private String errorMessage;
-  @Column(nullable = false) @Builder.Default private boolean active = false;
+  @Column(name = "page_count")
+  private Integer pageCount;
+
+  @Column(name = "ocr_page_count")
+  private Integer ocrPageCount;
+
+  @Column(name = "ocr_used", nullable = false)
+  @Builder.Default
+  private boolean ocrUsed = false;
+
+  @Column(name = "chunk_count")
+  private Integer chunkCount;
+
+  @Column(name = "error_code", length = 100)
+  private String errorCode;
+
+  @Column(name = "error_message", length = 1000)
+  private String errorMessage;
+
+  @Column(nullable = false)
+  @Builder.Default
+  private boolean active = false;
 
   @PrePersist
   void onCreate() {

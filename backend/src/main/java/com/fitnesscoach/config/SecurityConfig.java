@@ -1,8 +1,8 @@
 package com.fitnesscoach.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fitnesscoach.security.JwtAuthFilter;
 import com.fitnesscoach.user.UserDetailsServiceImpl;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.Instant;
@@ -65,13 +65,13 @@ public class SecurityConfig {
         .exceptionHandling(
             ex ->
                 ex.authenticationEntryPoint(
-                    (req, res, e) ->
-                        writeSecurityError(
-                            res,
-                            HttpServletResponse.SC_UNAUTHORIZED,
-                            "Unauthorized",
-                            "No autenticado",
-                            req.getRequestURI()))
+                        (req, res, e) ->
+                            writeSecurityError(
+                                res,
+                                HttpServletResponse.SC_UNAUTHORIZED,
+                                "Unauthorized",
+                                "No autenticado",
+                                req.getRequestURI()))
                     .accessDeniedHandler(
                         (req, res, e) ->
                             writeSecurityError(

@@ -11,7 +11,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.dao.DataIntegrityViolationException;
 
-@DataJpaTest(properties = {"spring.flyway.enabled=false", "spring.jpa.hibernate.ddl-auto=create-drop"})
+@DataJpaTest(
+    properties = {"spring.flyway.enabled=false", "spring.jpa.hibernate.ddl-auto=create-drop"})
 class KnowledgeDocumentRepositoryTest {
   @Autowired KnowledgeDocumentRepository repository;
   @Autowired UserRepository users;
@@ -55,17 +56,27 @@ class KnowledgeDocumentRepositoryTest {
   @Test
   void archiveBehaviorRemovesDocumentFromActiveReadyResults() {
     User owner = owner();
-    KnowledgeDocument document = repository.save(doc("archive", KnowledgeDocumentStatus.READY, true, owner));
+    KnowledgeDocument document =
+        repository.save(doc("archive", KnowledgeDocumentStatus.READY, true, owner));
     document.archive();
     repository.save(document);
     assertThat(repository.findByStatusAndActiveTrue(KnowledgeDocumentStatus.READY)).isEmpty();
   }
 
   private User owner() {
-    return users.save(User.builder().email(UUID.randomUUID() + "@test.local").password("x").build());
+    return users.save(
+        User.builder().email(UUID.randomUUID() + "@test.local").password("x").build());
   }
 
-  private KnowledgeDocument doc(String name, KnowledgeDocumentStatus status, boolean active, User owner) {
-    return KnowledgeDocument.builder().id(UUID.randomUUID()).originalFilename(name + ".pdf").sha256(name.equals("one") ? "duplicate-hash" : name).status(status).active(active).createdBy(owner).build();
+  private KnowledgeDocument doc(
+      String name, KnowledgeDocumentStatus status, boolean active, User owner) {
+    return KnowledgeDocument.builder()
+        .id(UUID.randomUUID())
+        .originalFilename(name + ".pdf")
+        .sha256(name.equals("one") ? "duplicate-hash" : name)
+        .status(status)
+        .active(active)
+        .createdBy(owner)
+        .build();
   }
 }

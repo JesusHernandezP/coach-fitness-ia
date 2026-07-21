@@ -40,7 +40,9 @@ class AuthServiceTest {
 
     assertThat(response.token()).isEqualTo("jwt-token");
     verify(userRepository)
-        .save(argThat(user -> user.getRole() == Role.USER && user.getEmail().equals(request.email())));
+        .save(
+            argThat(
+                user -> user.getRole() == Role.USER && user.getEmail().equals(request.email())));
   }
 
   @Test
